@@ -8,3 +8,14 @@ python-jose[cryptography]>=3.3.0
 pydantic>=2.0.0
 pydantic-settings>=2.0.0
 python-multipart>=0.0.21
+
+# 算法依赖
+# 注意：mediapipe 0.9.x 已从 PyPI 删除，需要使用以下方法之一安装：
+# 方法1: 使用 StableBuild (推荐) - 访问 https://dashboard.stablebuild.com/ 获取 API 密钥后执行：
+#   pip install -i https://YOUR_API_KEY.pypimirror.stablebuild.com/2024-11-01/ mediapipe==0.9.3.0
+# 方法2: 手动下载 .whl 文件安装（根据 Python 版本选择）：
+#   pip install mediapipe-0.9.3.0-cpXX-cpXX-win_amd64.whl
+# 如果无法安装 0.9.x，代码已尝试适配 0.10.x，但可能不完全兼容
+mediapipe>=0.10.0
+opencv-python>=4.8.0
+numpy>=1.24.0

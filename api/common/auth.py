@@ -170,7 +170,7 @@ async def register(
             and_(
                 ((Approval.applicant_username == user_data.username) |
                  (Approval.applicant_phone == user_data.phone)),
-                Approval.status == "pending"  # 只检查待审批的
+            Approval.status == "pending"  # 只检查待审批的
             )
         )
     )

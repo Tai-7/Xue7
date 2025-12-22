@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # ====== 文件上传配置 ======
     MAX_UPLOAD_SIZE: int = int(os.getenv("MAX_UPLOAD_SIZE", 104857600))  # 默认100MB
     UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", "./uploads")
+    # 视频保存路径
+    VIDEO_SAVE_DIR: str = os.getenv("VIDEO_SAVE_DIR", r"E:\大学\大学作业\大三上\智能软件\Video")
     # 允许的文件MIME类型
     ALLOWED_IMAGE_TYPES: List[str] = ["image/jpeg", "image/png", "image/gif"]
     ALLOWED_VIDEO_TYPES: List[str] = ["video/mp4", "video/avi", "video/mov", "video/quicktime"]
@@ -80,6 +82,11 @@ class Settings(BaseSettings):
     def UPLOAD_PATH(self) -> str:
         """获取完整的文件上传目录路径"""
         return os.path.abspath(self.UPLOAD_DIR)
+    
+    @property
+    def VIDEO_SAVE_PATH(self) -> str:
+        """获取完整的视频保存目录路径"""
+        return os.path.abspath(self.VIDEO_SAVE_DIR)
 
     class Config:
         # 环境变量文件路径（可选，dotenv已加载）

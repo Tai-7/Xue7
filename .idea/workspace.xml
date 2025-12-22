@@ -4,14 +4,33 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="bd597da0-65cc-4620-b5b3-15ee73d1f7d9" name="更改" comment="初步建立所需接口及管理员相关接口的开发代码">
+    <list default="true" id="bd597da0-65cc-4620-b5b3-15ee73d1f7d9" name="更改" comment="教师及学生端除查看专注度及上传相关接口外、其余代码开发">
+      <change afterPath="$PROJECT_DIR$/Real-time Attention/face_landmarker.task" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/vcs.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/vcs.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Real-time Attention/face_landmarks.py" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention/face_landmarks.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Real-time Attention/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention/main.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/common/auth.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/common/auth.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/student/record.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/student/record.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/teacher/record.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/teacher/record.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/core/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/core/config.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/schemas/focus_record.py" beforeDir="false" afterPath="$PROJECT_DIR$/schemas/focus_record.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/create_tables.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/create_tables.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/init_test_data.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/init_test_data.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/test_main.http" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="ChangesViewManager" show_ignored="true">
+    <option name="groupingKeys">
+      <option value="directory" />
+      <option value="repository" />
+    </option>
   </component>
   <component name="FileTemplateManagerImpl">
     <option name="RECENT_TEMPLATES">
@@ -63,6 +82,7 @@
     &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.typescript.service.memoryLimit.init&quot;: &quot;true&quot;,
     &quot;git-widget-placeholder&quot;: &quot;master&quot;,
+    &quot;last_opened_file_path&quot;: &quot;E:/pycharm/Code/FastAPIProject/Real-time Attention&quot;,
     &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
     &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
     &quot;node.js.selected.package.eslint&quot;: &quot;(autodetect)&quot;,
@@ -78,6 +98,9 @@
   }
 }</component>
   <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="E:\pycharm\Code\FastAPIProject\Real-time Attention" />
+    </key>
     <key name="MoveFile.RECENT_KEYS">
       <recent name="E:\pycharm\Code\FastAPIProject\api\commom" />
     </key>
@@ -128,6 +151,14 @@
       <workItem from="1766142460550" duration="1962000" />
       <workItem from="1766144586563" duration="11000" />
       <workItem from="1766217616992" duration="3329000" />
+      <workItem from="1766222393009" duration="208000" />
+      <workItem from="1766222692271" duration="24000" />
+      <workItem from="1766224143062" duration="490000" />
+      <workItem from="1766227872744" duration="1844000" />
+      <workItem from="1766324408781" duration="1977000" />
+      <workItem from="1766326815735" duration="671000" />
+      <workItem from="1766406561862" duration="3634000" />
+      <workItem from="1766411042839" duration="2511000" />
     </task>
     <task id="LOCAL-00001" summary="Test1">
       <option name="closed" value="true" />
@@ -145,7 +176,15 @@
       <option name="project" value="LOCAL" />
       <updated>1766144347713</updated>
     </task>
-    <option name="localTasksCounter" value="3" />
+    <task id="LOCAL-00003" summary="教师及学生端除查看专注度及上传相关接口外、其余代码开发">
+      <option name="closed" value="true" />
+      <created>1766222484817</created>
+      <option name="number" value="00003" />
+      <option name="presentableId" value="LOCAL-00003" />
+      <option name="project" value="LOCAL" />
+      <updated>1766222484817</updated>
+    </task>
+    <option name="localTasksCounter" value="4" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -165,11 +204,12 @@
   <component name="VcsManagerConfiguration">
     <MESSAGE value="Test1" />
     <MESSAGE value="初步建立所需接口及管理员相关接口的开发代码" />
-    <option name="LAST_COMMIT_MESSAGE" value="初步建立所需接口及管理员相关接口的开发代码" />
+    <MESSAGE value="教师及学生端除查看专注度及上传相关接口外、其余代码开发" />
+    <option name="LAST_COMMIT_MESSAGE" value="教师及学生端除查看专注度及上传相关接口外、其余代码开发" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/FastAPIProject$init_admin.coverage" NAME="init_admin 覆盖结果" MODIFIED="1766068523778" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/scripts" />
-    <SUITE FILE_PATH="coverage/FastAPIProject$FastAPIProject.coverage" NAME="FastAPIProject 覆盖结果" MODIFIED="1766220352608" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="" />
+    <SUITE FILE_PATH="coverage/FastAPIProject$FastAPIProject.coverage" NAME="FastAPIProject 覆盖结果" MODIFIED="1766413176045" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="" />
     <SUITE FILE_PATH="coverage/FastAPIProject$main.coverage" NAME="main 覆盖结果" MODIFIED="1766059076018" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
   </component>
 </project>

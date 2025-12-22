@@ -1,49 +1,189 @@
 """
 学生专注度记录相关接口
 """
-from typing import Annotated, List
+import os
+import uuid
+from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, and_, func
 from datetime import datetime
+from decimal import Decimal
 
 from api.deps import get_current_student
 from core.database import get_db
+from core.config import settings
 from models.user import User
 from models.focus_record import FocusRecord
-from schemas.focus_record import FocusRecordResponse, FocusRecordCreate, AnalysisRequest
+from schemas.focus_record import (
+    FocusRecordResponse, 
+    RealtimeVideoAnalysisRequest,
+    AlgorithmAnalysisResponse,
+    AnalysisChartResponse,
+    StatisticsSummary,
+    ChartDataPoint
+)
+from services.video_processor import VideoProcessor
 
 router = APIRouter(prefix="/records", tags=["学生-专注度记录"])
 
 
-@router.post("", response_model=FocusRecordResponse, status_code=status.HTTP_201_CREATED, summary="上传专注度记录")
-async def upload_focus_record(
-    record_data: FocusRecordCreate,
+@router.post("/upload/image", response_model=FocusRecordResponse, status_code=status.HTTP_201_CREATED, summary="上传图片并分析专注度")
+async def upload_image_for_analysis(
     current_user: Annotated[User, Depends(get_current_student)],
     db: AsyncSession = Depends(get_db),
-    file: UploadFile = File(None, description="图片或视频文件")
+    file: UploadFile = File(..., description="图片文件（支持 jpg, png, jpeg 等格式）")
 ):
     """
-    上传专注度记录（图片或视频）
+    上传图片并分析专注度
     
     - **权限要求**: 学生
     - **功能说明**: 
-      - 学生可以上传图片或视频进行专注度分析
-      - 支持图片（image）和视频（video）两种类型
-      - 上传后调用算法模型进行专注度分析
-      - 分析结果保存到数据库
+      - 学生上传图片文件进行专注度分析
+      - 支持常见图片格式（jpg, png, jpeg 等）
+      - 上传后调用算法接口进行专注度分析
+      - 分析结果（分数、建议）保存到数据库
+      - 图片文件将上传到阿里云OSS（后续实现）
     - **流程**:
       1. 验证文件类型和大小
-      2. 保存文件到服务器
-      3. 调用算法模型API进行专注度分析
-      4. 保存分析结果到数据库
+      2. 上传文件到OSS（获取file_url）
+      3. 调用算法接口分析图片专注度
+      4. 保存分析结果到数据库（avg_focus_score, analysis_data）
+      5. 注意：图片类型不需要max_focus_score和min_focus_score
+    - **返回**: 包含file_url、avg_focus_score、analysis_data（含建议）的记录信息
     """
     # TODO: 实现上传和分析逻辑
+    # 1. 验证文件类型（图片格式）
+    # 2. 上传到OSS，获取file_url
+    # 3. 调用算法接口：POST /algorithm/analyze/image，传入file_url或base64数据
+    # 4. 接收算法返回的AlgorithmAnalysisResponse
+    # 5. 创建FocusRecord记录，保存到数据库
     raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
 
 
-@router.post("/analyze", summary="分析专注度（实时视频）")
+@router.post("/upload/video", response_model=FocusRecordResponse, status_code=status.HTTP_201_CREATED, summary="上传视频并分析专注度")
+async def upload_video_for_analysis(
+    current_user: Annotated[User, Depends(get_current_student)],
+    db: AsyncSession = Depends(get_db),
+    file: UploadFile = File(..., description="视频文件（支持 mp4, avi, mov 等格式）")
+):
+    """
+    上传视频并分析专注度
+    
+    - **权限要求**: 学生
+    - **功能说明**: 
+      - 学生上传视频文件进行专注度分析
+      - 支持常见视频格式（mp4, avi, mov 等）
+      - 上传后调用算法接口进行专注度分析
+      - 分析结果（平均、最高、最低分数、建议）保存到数据库
+      - 处理后的视频保存到本地指定路径
+    - **流程**:
+      1. 验证文件类型和大小
+      2. 保存上传的视频到临时文件
+      3. 调用算法接口分析视频专注度（生成带可视化的视频）
+      4. 保存分析结果到数据库（avg_focus_score, max_focus_score, min_focus_score, duration_seconds, analysis_data）
+      5. 保存处理后的视频到指定路径
+    - **返回**: 包含file_url、专注度分数、时长、analysis_data（含建议）的记录信息
+    """
+    # 1. 验证文件类型
+    if file.content_type not in settings.ALLOWED_VIDEO_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"不支持的文件类型: {file.content_type}。支持的类型: {', '.join(settings.ALLOWED_VIDEO_TYPES)}"
+        )
+    
+    # 2. 验证文件大小
+    file_content = await file.read()
+    if len(file_content) > settings.MAX_UPLOAD_SIZE:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"文件大小超过限制: {settings.MAX_UPLOAD_SIZE / 1024 / 1024}MB"
+        )
+    
+    # 3. 创建临时文件保存上传的视频
+    import tempfile
+    with tempfile.NamedTemporaryFile(delete=False, suffix='.mp4') as tmp_file:
+        tmp_file.write(file_content)
+        tmp_input_path = tmp_file.name
+    
+    # 4. 生成输出文件名
+    video_save_dir = settings.VIDEO_SAVE_PATH
+    os.makedirs(video_save_dir, exist_ok=True)
+    
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    unique_id = str(uuid.uuid4())[:8]
+    output_filename = f"video_{current_user.user_id}_{timestamp}_{unique_id}.mp4"
+    output_video_path = os.path.join(video_save_dir, output_filename)
+    
+    try:
+        
+        # 5. 处理视频
+        processor = VideoProcessor()
+        result = processor.process_video(
+            input_video_path=tmp_input_path,
+            output_video_path=output_video_path,
+            skip_initial_seconds=2.0  # 跳过前2秒的100分数据
+        )
+        
+        # 6. 生成file_url（使用相对路径或完整路径，后续可改为OSS URL）
+        file_url = output_video_path  # 暂时使用本地路径，后续可改为OSS URL
+        
+        # 7. 生成建议
+        suggestions = []
+        if result['avg_focus_score'] < Decimal('60'):
+            suggestions.append("平均专注度较低，建议调整学习环境，减少干扰因素")
+        elif result['avg_focus_score'] < Decimal('80'):
+            suggestions.append("专注度有提升空间，建议保持良好坐姿，定期休息")
+        else:
+            suggestions.append("专注度良好，继续保持")
+        
+        # 8. 构建analysis_data
+        analysis_data = result['analysis_data']
+        analysis_data['suggestions'] = suggestions
+        
+        # 9. 创建数据库记录
+        focus_record = FocusRecord(
+            uploader_id=current_user.user_id,
+            uploader_role='student',
+            record_type='video',
+            file_url=file_url,
+            avg_focus_score=result['avg_focus_score'],
+            max_focus_score=result['max_focus_score'],
+            min_focus_score=result['min_focus_score'],
+            duration_seconds=result['duration_seconds'],
+            analysis_data=analysis_data
+        )
+        
+        db.add(focus_record)
+        await db.commit()
+        await db.refresh(focus_record)
+        
+        return FocusRecordResponse.model_validate(focus_record)
+    
+    except Exception as e:
+        # 如果出错，删除已创建的文件
+        if os.path.exists(output_video_path):
+            try:
+                os.remove(output_video_path)
+            except:
+                pass
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"视频处理失败: {str(e)}"
+        )
+    
+    finally:
+        # 删除临时文件
+        if os.path.exists(tmp_input_path):
+            try:
+                os.remove(tmp_input_path)
+            except:
+                pass
+
+
+@router.post("/analyze/realtime", response_model=FocusRecordResponse, status_code=status.HTTP_201_CREATED, summary="实时视频专注度分析")
 async def analyze_realtime_video(
-    analysis_request: AnalysisRequest,
+    analysis_request: RealtimeVideoAnalysisRequest,
     current_user: Annotated[User, Depends(get_current_student)],
     db: AsyncSession = Depends(get_db)
 ):
@@ -53,20 +193,91 @@ async def analyze_realtime_video(
     - **权限要求**: 学生
     - **功能说明**: 
       - 用于实时视频流的专注度分析
-      - 接收base64编码的图片数据或视频URL
-      - 返回实时专注度分数
+      - 接收base64编码的视频数据或视频文件路径
+      - 调用算法接口进行实时分析
+      - 分析结果保存到数据库
+      - 处理后的视频保存到本地指定路径
+    - **流程**:
+      1. 接收视频数据（base64或文件路径）
+      2. 调用算法接口分析实时视频专注度（生成带可视化的视频）
+      3. 保存分析结果到数据库（avg_focus_score, max_focus_score, min_focus_score, duration_seconds, analysis_data）
+      4. 保存处理后的视频到指定路径
+    - **返回**: 包含file_url、专注度分数、时长、analysis_data（含建议）的记录信息
     """
-    # TODO: 实现实时分析逻辑
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
+    # 1. 生成输出文件名
+    video_save_dir = settings.VIDEO_SAVE_PATH
+    os.makedirs(video_save_dir, exist_ok=True)
+    
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    unique_id = str(uuid.uuid4())[:8]
+    output_filename = f"realtime_{current_user.user_id}_{timestamp}_{unique_id}.mp4"
+    output_video_path = os.path.join(video_save_dir, output_filename)
+    
+    try:
+        # 2. 处理实时视频
+        processor = VideoProcessor()
+        result = processor.process_realtime_video(
+            video_data=analysis_request.video_data,
+            output_video_path=output_video_path,
+            duration_seconds=analysis_request.duration_seconds,
+            skip_initial_seconds=2.0  # 跳过前2秒的100分数据
+        )
+        
+        # 3. 生成file_url
+        file_url = output_video_path  # 暂时使用本地路径，后续可改为OSS URL
+        
+        # 4. 生成建议
+        suggestions = []
+        if result['avg_focus_score'] < Decimal('60'):
+            suggestions.append("平均专注度较低，建议调整学习环境，减少干扰因素")
+        elif result['avg_focus_score'] < Decimal('80'):
+            suggestions.append("专注度有提升空间，建议保持良好坐姿，定期休息")
+        else:
+            suggestions.append("专注度良好，继续保持")
+        
+        # 5. 构建analysis_data
+        analysis_data = result['analysis_data']
+        analysis_data['suggestions'] = suggestions
+        
+        # 6. 创建数据库记录
+        focus_record = FocusRecord(
+            uploader_id=current_user.user_id,
+            uploader_role='student',
+            record_type='realtime_video',
+            file_url=file_url,
+            avg_focus_score=result['avg_focus_score'],
+            max_focus_score=result['max_focus_score'],
+            min_focus_score=result['min_focus_score'],
+            duration_seconds=result['duration_seconds'],
+            analysis_data=analysis_data
+        )
+        
+        db.add(focus_record)
+        await db.commit()
+        await db.refresh(focus_record)
+        
+        return FocusRecordResponse.model_validate(focus_record)
+    
+    except Exception as e:
+        # 如果出错，删除已创建的文件
+        if os.path.exists(output_video_path):
+            try:
+                os.remove(output_video_path)
+            except:
+                pass
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"实时视频处理失败: {str(e)}"
+        )
 
 
 @router.get("", response_model=List[FocusRecordResponse], summary="获取我的专注度记录列表")
 async def get_my_records(
     current_user: Annotated[User, Depends(get_current_student)],
     db: AsyncSession = Depends(get_db),
-    record_type: str = Query(None, description="记录类型筛选: image, video, realtime_video"),
-    start_date: datetime = Query(None, description="开始日期"),
-    end_date: datetime = Query(None, description="结束日期"),
+    record_type: Optional[str] = Query(None, description="记录类型筛选: image, video, realtime_video"),
+    start_date: Optional[datetime] = Query(None, description="开始日期"),
+    end_date: Optional[datetime] = Query(None, description="结束日期"),
     page: int = Query(1, ge=1, description="页码"),
     page_size: int = Query(10, ge=1, le=100, description="每页数量")
 ):
@@ -78,9 +289,38 @@ async def get_my_records(
       - 学生只能查看自己的专注度记录
       - 支持按类型、日期范围筛选
       - 支持分页查询
+      - 按创建时间倒序排列
     """
-    # TODO: 实现查询逻辑
-    return []
+    # 构建查询条件
+    conditions = [FocusRecord.uploader_id == current_user.user_id]
+    
+    # 按类型筛选
+    if record_type:
+        if record_type not in ['image', 'video', 'realtime_video']:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="记录类型无效，必须是: image, video, realtime_video"
+            )
+        conditions.append(FocusRecord.record_type == record_type)
+    
+    # 按日期范围筛选
+    if start_date:
+        conditions.append(FocusRecord.created_at >= start_date)
+    if end_date:
+        conditions.append(FocusRecord.created_at <= end_date)
+    
+    # 构建查询
+    query = select(FocusRecord).where(and_(*conditions)).order_by(FocusRecord.created_at.desc())
+    
+    # 应用分页
+    offset = (page - 1) * page_size
+    query = query.offset(offset).limit(page_size)
+    
+    # 执行查询
+    result = await db.execute(query)
+    records = result.scalars().all()
+    
+    return [FocusRecordResponse.model_validate(record) for record in records]
 
 
 @router.get("/{record_id}", response_model=FocusRecordResponse, summary="获取专注度记录详情")
@@ -95,16 +335,32 @@ async def get_record_detail(
     - **权限要求**: 学生
     - **权限验证**: 只能查看自己的记录
     """
-    # TODO: 实现查询逻辑
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
+    # 查询记录
+    result = await db.execute(
+        select(FocusRecord).where(
+            and_(
+                FocusRecord.record_id == record_id,
+                FocusRecord.uploader_id == current_user.user_id
+            )
+        )
+    )
+    record = result.scalar_one_or_none()
+    
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"记录不存在或无权访问 (record_id: {record_id})"
+        )
+    
+    return FocusRecordResponse.model_validate(record)
 
 
-@router.get("/statistics/summary", summary="获取我的专注度统计摘要")
+@router.get("/statistics/summary", response_model=StatisticsSummary, summary="获取我的专注度统计摘要")
 async def get_my_focus_statistics(
     current_user: Annotated[User, Depends(get_current_student)],
     db: AsyncSession = Depends(get_db),
-    start_date: datetime = Query(None, description="开始日期"),
-    end_date: datetime = Query(None, description="结束日期")
+    start_date: Optional[datetime] = Query(None, description="开始日期"),
+    end_date: Optional[datetime] = Query(None, description="结束日期")
 ):
     """
     获取当前学生的专注度统计摘要
@@ -113,12 +369,212 @@ async def get_my_focus_statistics(
     - **功能说明**: 
       - 返回平均专注度、最高专注度、最低专注度等统计信息
       - 可以按日期范围筛选
+      - 包含记录类型分布
     """
-    # TODO: 实现统计逻辑
-    return {
-        "avg_focus_score": 0,
-        "max_focus_score": 0,
-        "min_focus_score": 0,
-        "total_records": 0
-    }
+    # 构建查询条件
+    conditions = [FocusRecord.uploader_id == current_user.user_id]
+    
+    # 按日期范围筛选
+    if start_date:
+        conditions.append(FocusRecord.created_at >= start_date)
+    if end_date:
+        conditions.append(FocusRecord.created_at <= end_date)
+    
+    # 查询所有记录
+    query = select(FocusRecord).where(and_(*conditions))
+    result = await db.execute(query)
+    records = result.scalars().all()
+    
+    if not records:
+        return StatisticsSummary(
+            avg_focus_score=None,
+            max_focus_score=None,
+            min_focus_score=None,
+            total_records=0,
+            record_type_distribution={},
+            date_range={"start": start_date, "end": end_date} if start_date or end_date else None
+        )
+    
+    # 计算统计信息
+    scores = [r.avg_focus_score for r in records if r.avg_focus_score is not None]
+    max_scores = [r.max_focus_score for r in records if r.max_focus_score is not None]
+    min_scores = [r.min_focus_score for r in records if r.min_focus_score is not None]
+    
+    avg_focus_score = Decimal(sum(scores) / len(scores)) if scores else None
+    max_focus_score = max(max_scores) if max_scores else None
+    min_focus_score = min(min_scores) if min_scores else None
+    
+    # 统计记录类型分布
+    record_type_distribution = {}
+    for record in records:
+        record_type = record.record_type.value if hasattr(record.record_type, 'value') else str(record.record_type)
+        record_type_distribution[record_type] = record_type_distribution.get(record_type, 0) + 1
+    
+    # 构建日期范围
+    date_range = None
+    if start_date or end_date:
+        date_range = {
+            "start": start_date,
+            "end": end_date
+        }
+    
+    return StatisticsSummary(
+        avg_focus_score=avg_focus_score,
+        max_focus_score=max_focus_score,
+        min_focus_score=min_focus_score,
+        total_records=len(records),
+        record_type_distribution=record_type_distribution,
+        date_range=date_range
+    )
+
+
+@router.get("/analysis/chart", response_model=AnalysisChartResponse, summary="获取我的专注度数据分析图表")
+async def get_my_analysis_chart(
+    current_user: Annotated[User, Depends(get_current_student)],
+    db: AsyncSession = Depends(get_db),
+    start_date: Optional[datetime] = Query(None, description="开始日期"),
+    end_date: Optional[datetime] = Query(None, description="结束日期"),
+    record_type: Optional[str] = Query(None, description="记录类型筛选: image, video, realtime_video")
+):
+    """
+    获取当前学生的专注度数据分析图表
+    
+    - **权限要求**: 学生
+    - **功能说明**: 
+      - 返回图表数据点列表（用于绘制折线图、柱状图等）
+      - 包含统计摘要和基于数据的改进建议
+      - 可以按日期范围和记录类型筛选
+      - 支持趋势分析（上升/下降趋势）
+    - **返回内容**:
+      - chart_data: 图表数据点列表（日期、分数、类型）
+      - statistics: 统计摘要
+      - suggestions: 基于数据的改进建议
+      - trend_analysis: 趋势分析结果
+    """
+    # 构建查询条件
+    conditions = [FocusRecord.uploader_id == current_user.user_id]
+    
+    # 按类型筛选
+    if record_type:
+        if record_type not in ['image', 'video', 'realtime_video']:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="记录类型无效，必须是: image, video, realtime_video"
+            )
+        conditions.append(FocusRecord.record_type == record_type)
+    
+    # 按日期范围筛选
+    if start_date:
+        conditions.append(FocusRecord.created_at >= start_date)
+    if end_date:
+        conditions.append(FocusRecord.created_at <= end_date)
+    
+    # 查询所有记录
+    query = select(FocusRecord).where(and_(*conditions)).order_by(FocusRecord.created_at.asc())
+    result = await db.execute(query)
+    records = result.scalars().all()
+    
+    if not records:
+        # 返回空数据
+        return AnalysisChartResponse(
+            chart_data=[],
+            statistics=StatisticsSummary(
+                avg_focus_score=None,
+                max_focus_score=None,
+                min_focus_score=None,
+                total_records=0,
+                record_type_distribution={},
+                date_range={"start": start_date, "end": end_date} if start_date or end_date else None
+            ),
+            suggestions=["暂无数据，请先上传专注度记录"],
+            trend_analysis=None
+        )
+    
+    # 生成图表数据点
+    chart_data = []
+    for record in records:
+        if record.avg_focus_score is not None:
+            record_type_enum = record.record_type.value if hasattr(record.record_type, 'value') else str(record.record_type)
+            chart_data.append(ChartDataPoint(
+                date=record.created_at,
+                avg_focus_score=record.avg_focus_score,
+                record_type=record_type_enum,
+                record_id=record.record_id
+            ))
+    
+    # 计算统计摘要（复用get_my_focus_statistics的逻辑）
+    scores = [r.avg_focus_score for r in records if r.avg_focus_score is not None]
+    max_scores = [r.max_focus_score for r in records if r.max_focus_score is not None]
+    min_scores = [r.min_focus_score for r in records if r.min_focus_score is not None]
+    
+    avg_focus_score = Decimal(sum(scores) / len(scores)) if scores else None
+    max_focus_score = max(max_scores) if max_scores else None
+    min_focus_score = min(min_scores) if min_scores else None
+    
+    # 统计记录类型分布
+    record_type_distribution = {}
+    for record in records:
+        record_type_str = record.record_type.value if hasattr(record.record_type, 'value') else str(record.record_type)
+        record_type_distribution[record_type_str] = record_type_distribution.get(record_type_str, 0) + 1
+    
+    date_range = None
+    if start_date or end_date:
+        date_range = {"start": start_date, "end": end_date}
+    
+    statistics = StatisticsSummary(
+        avg_focus_score=avg_focus_score,
+        max_focus_score=max_focus_score,
+        min_focus_score=min_focus_score,
+        total_records=len(records),
+        record_type_distribution=record_type_distribution,
+        date_range=date_range
+    )
+    
+    # 趋势分析
+    trend_analysis = None
+    if len(chart_data) >= 2:
+        # 计算最近一半数据与前半部分数据的平均分对比
+        mid_point = len(chart_data) // 2
+        first_half_scores = [point.avg_focus_score for point in chart_data[:mid_point]]
+        second_half_scores = [point.avg_focus_score for point in chart_data[mid_point:]]
+        
+        if first_half_scores and second_half_scores:
+            first_avg = sum(first_half_scores) / len(first_half_scores)
+            second_avg = sum(second_half_scores) / len(second_half_scores)
+            trend = "上升" if second_avg > first_avg else "下降" if second_avg < first_avg else "稳定"
+            change_percent = abs((second_avg - first_avg) / first_avg * 100) if first_avg > 0 else 0
+            
+            trend_analysis = {
+                "trend": trend,
+                "change_percent": round(float(change_percent), 2),
+                "first_half_avg": round(float(first_avg), 2),
+                "second_half_avg": round(float(second_avg), 2)
+            }
+    
+    # 生成改进建议
+    suggestions = []
+    if avg_focus_score:
+        if avg_focus_score < Decimal('60'):
+            suggestions.append("平均专注度较低，建议调整学习环境，减少干扰因素")
+            suggestions.append("建议制定学习计划，保持规律的学习时间")
+        elif avg_focus_score < Decimal('80'):
+            suggestions.append("专注度有提升空间，建议保持良好坐姿，定期休息")
+            suggestions.append("可以尝试使用番茄工作法，提高学习效率")
+        else:
+            suggestions.append("专注度良好，继续保持")
+        
+        if trend_analysis:
+            if trend_analysis["trend"] == "下降":
+                suggestions.append(f"最近专注度呈下降趋势（下降{trend_analysis['change_percent']:.1f}%），建议检查学习状态")
+            elif trend_analysis["trend"] == "上升":
+                suggestions.append(f"专注度呈上升趋势（提升{trend_analysis['change_percent']:.1f}%），继续保持")
+    else:
+        suggestions.append("暂无有效的专注度数据，请上传更多记录")
+    
+    return AnalysisChartResponse(
+        chart_data=chart_data,
+        statistics=statistics,
+        suggestions=suggestions,
+        trend_analysis=trend_analysis
+    )
 
