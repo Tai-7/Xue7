@@ -53,13 +53,23 @@ async def get_current_user(
         )
 
         username: str = payload.get("sub")
-        user_id: str = payload.get("user_id")
+        user_id_str: str = payload.get("user_id")
         role: str = payload.get("role")
 
-        if username is None or user_id is None or role is None:
+        if username is None or user_id_str is None or role is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Token中缺少必要信息: username={username}, user_id={user_id}, role={role}",
+                detail=f"Token中缺少必要信息: username={username}, user_id={user_id_str}, role={role}",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        
+        # 将字符串 user_id 转换为整数（数据库存储的是整数）
+        try:
+            user_id = int(user_id_str)
+        except (ValueError, TypeError):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=f"Token中的user_id格式错误: {user_id_str}",
                 headers={"WWW-Authenticate": "Bearer"},
             )
 

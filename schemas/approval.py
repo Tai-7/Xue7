@@ -25,10 +25,10 @@ class ApprovalCreate(ApprovalBase):
 class ApprovalResponse(ApprovalBase):
     model_config = ConfigDict(from_attributes=True)
     
-    approval_id: str
+    approval_id: int
     status: ApprovalStatus
     reviewed_at: Optional[datetime] = None
-    reviewed_by: Optional[str] = None
+    reviewed_by: Optional[int] = None
     created_at: datetime
     notes: Optional[str] = None
 

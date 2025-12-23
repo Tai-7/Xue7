@@ -6,8 +6,8 @@ from core.database import Base
 class FocusRecord(Base):
     __tablename__ = "focus_records"
 
-    record_id = Column(String(36), primary_key=True, default=func.uuid())
-    uploader_id = Column(String(36), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
+    record_id = Column(Integer, primary_key=True, autoincrement=True)
+    uploader_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
     uploader_role = Column(Enum('student', 'teacher', name='uploader_role'), nullable=False)
     record_type = Column(Enum('image', 'video', 'realtime_video', name='record_type'), nullable=False)
     file_url = Column(Text)

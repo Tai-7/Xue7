@@ -1,0 +1,698 @@
+"""
+视频处理服务模块
+封装算法代码，用于处理视频和实时视频流
+"""
+import os
+import sys
+import cv2 as cv
+import numpy as np
+from typing import Dict, List, Optional, Tuple
+from decimal import Decimal
+from datetime import datetime
+
+# 添加算法模块路径
+algorithm_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "Real-time Attention")
+if algorithm_path not in sys.path:
+    sys.path.insert(0, algorithm_path)
+
+# 导入算法模块（延迟导入，在实际使用时才导入）
+# 注意：mediapipe 的 solutions 是延迟加载的，不需要在导入时检查
+try:
+    from face_landmarks import FaceLandmarksProcessor
+    from head_pose import HeadPoseEstimator
+    from blink_detection import BlinkDetector
+    from eye_tracking import EyeTracker
+    from attention_score import AttentionScoreCalculator
+    from visualization import Visualizer
+    from data_logger import DataLogger
+except (ImportError, AttributeError) as e:
+    error_msg = str(e)
+    if 'mediapipe' in error_msg.lower() or 'mp' in error_msg.lower() or 'face_landmarker' in error_msg.lower() or '模型文件' in error_msg:
+        raise ImportError(
+            f"无法导入算法模块（MediaPipe 相关问题）: {error_msg}\n\n"
+            "解决方案：\n"
+            "1. 如果提示缺少模型文件，请下载 face_landmarker.task 模型文件\n"
+            "   参考: README_MEDIAPIPE_MODEL.md\n"
+            "   或运行: python scripts/download_mediapipe_model.py\n\n"
+            "2. 如果 MediaPipe 版本不兼容，请确保已安装 mediapipe 0.10+\n"
+            "   运行: pip install --upgrade mediapipe\n\n"
+            "3. 如果仍有问题，请检查网络连接（下载模型需要访问 Google 服务器）"
+        ) from e
+    else:
+        raise ImportError(
+            f"无法导入算法模块: {error_msg}\n"
+            "请确保 'Real-time Attention' 文件夹存在且包含所有必要的算法文件"
+        ) from e
+
+
+class VideoProcessor:
+    """视频处理器，封装算法逻辑"""
+    
+    def __init__(self):
+        """初始化所有算法模块"""
+        self.face_processor = FaceLandmarksProcessor()
+        self.head_pose_estimator = HeadPoseEstimator(moving_average_window=10)
+        self.blink_detector = BlinkDetector()
+        self.eye_tracker = EyeTracker()
+        self.attention_calculator = AttentionScoreCalculator(window_size=30)
+        self.visualizer = Visualizer()
+        self.data_logger = DataLogger()
+    
+    def process_frame(
+        self, 
+        frame: np.ndarray, 
+        enable_blink: bool = True,
+        auto_calibrate: bool = True
+    ) -> Tuple[np.ndarray, Optional[Dict]]:
+        """
+        处理单帧图像
+        
+        Args:
+            frame: 输入帧（BGR格式）
+            enable_blink: 是否启用眨眼检测
+            auto_calibrate: 是否自动校准（视频处理时设为False，手动校准）
+        
+        Returns:
+            processed_frame: 处理后的帧
+            data_dict: 包含处理数据的字典，如果没有检测到面部则返回None
+        """
+        # 转换为RGB格式
+        rgb_frame = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
+        img_h, img_w = frame.shape[:2]
+        
+        # 处理面部特征点
+        results = self.face_processor.process_frame(rgb_frame)
+        
+        if results.multi_face_landmarks:
+            landmarks = results.multi_face_landmarks[0]
+            
+            # 提取2D和3D特征点
+            mesh_points = self.face_processor.extract_2d_landmarks(landmarks, img_w, img_h)
+            mesh_points_3D = self.face_processor.extract_3d_landmarks(landmarks)
+            
+            # 获取眼睛中心
+            center_left, center_right, l_radius, r_radius = self.face_processor.get_eye_centers(mesh_points)
+            l_cx, l_cy = center_left
+            r_cx, r_cy = center_right
+            
+            # 计算虹膜相对位置
+            l_dx, l_dy, r_dx, r_dy = self.eye_tracker.calculate_relative_positions(
+                mesh_points, center_left, center_right
+            )
+            
+            # 检测眨眼（仅在启用时）
+            blink_count = 0
+            if enable_blink:
+                self.blink_detector.detect_blink(mesh_points_3D)
+                blink_count = self.blink_detector.get_blink_count()
+            
+            # 头部姿态估计
+            head_pose_data = None
+            face_direction = None
+            raw_angles = None
+            
+            # 使用主要方法估计头部姿态
+            pitch, yaw, roll = self.head_pose_estimator.estimate_head_pose(
+                mesh_points, (img_h, img_w)
+            )
+            pitch, yaw, roll = self.head_pose_estimator.get_smoothed_angles(pitch, yaw, roll)
+            
+            # 校准处理
+            raw_angles = (pitch, yaw, roll)
+            if auto_calibrate and self.head_pose_estimator.initial_pitch is None:
+                self.head_pose_estimator.calibrate(pitch, yaw, roll)
+            
+            # 调整角度（如果已校准，则使用调整后的角度；否则使用原始角度）
+            if self.head_pose_estimator.calibrated:
+                pitch, yaw, roll = self.head_pose_estimator.get_adjusted_angles(pitch, yaw, roll)
+            head_pose_data = (pitch, yaw, roll)
+            
+            # 使用当前角度判断面部朝向
+            face_direction = self.head_pose_estimator.get_face_direction(pitch, yaw, roll)
+            
+            # 计算注意力分数
+            attention_scores = self.attention_calculator.calculate_attention_score(
+                head_pose_data, blink_count, l_dx, l_dy, r_dx, r_dy
+            )
+            attention_score = attention_scores['total_score']
+            
+            # 可视化
+            self.visualizer.draw_all_landmarks(frame, mesh_points)
+            self.visualizer.draw_eye_features(
+                frame, mesh_points, center_left, center_right, l_radius, r_radius
+            )
+            
+            # 绘制头部朝向文字
+            if face_direction:
+                self.visualizer.draw_head_pose_direction(frame, face_direction, img_w)
+            
+            # 绘制屏幕数据
+            self.visualizer.draw_on_screen_data(
+                frame, blink_count, head_pose_data, is_recording=True,
+                attention_score=attention_score, attention_scores=attention_scores
+            )
+            
+            # 准备返回数据
+            data_dict = {
+                'l_cx': l_cx, 'l_cy': l_cy,
+                'r_cx': r_cx, 'r_cy': r_cy,
+                'l_dx': l_dx, 'l_dy': l_dy,
+                'r_dx': r_dx, 'r_dy': r_dy,
+                'blink_count': blink_count,
+                'head_pose_data': head_pose_data,
+                'attention_score': attention_score,
+                'attention_scores': attention_scores,
+                'raw_angles': raw_angles
+            }
+            
+            return frame, data_dict
+        
+        return frame, None
+    
+    def process_video(
+        self, 
+        input_video_path: str, 
+        output_video_path: str,
+        skip_initial_seconds: float = 2.0
+    ) -> Dict:
+        """
+        处理视频文件
+        
+        Args:
+            input_video_path: 输入视频文件路径
+            output_video_path: 输出视频文件路径
+            skip_initial_seconds: 跳过初始几秒的数据（用于剔除初始100分）
+        
+        Returns:
+            dict: 包含处理结果的字典
+                - avg_focus_score: 平均专注度分数
+                - max_focus_score: 最高专注度分数
+                - min_focus_score: 最低专注度分数
+                - duration_seconds: 视频时长（秒）
+                - attention_scores_list: 所有帧的分数列表
+                - analysis_data: 详细分析数据
+        """
+        if not os.path.exists(input_video_path):
+            raise FileNotFoundError(f"视频文件不存在: {input_video_path}")
+        
+        # 打开视频文件
+        cap = cv.VideoCapture(input_video_path)
+        
+        # 获取视频属性
+        fps = cap.get(cv.CAP_PROP_FPS)
+        if fps <= 0:
+            fps = 30.0  # 默认30fps
+        fps = int(fps)
+        width = int(cap.get(cv.CAP_PROP_FRAME_WIDTH))
+        height = int(cap.get(cv.CAP_PROP_FRAME_HEIGHT))
+        total_frames = int(cap.get(cv.CAP_PROP_FRAME_COUNT))
+        duration = total_frames / fps if fps > 0 else 0
+        
+        # 确保输出目录存在
+        output_dir = os.path.dirname(output_video_path)
+        if output_dir and not os.path.exists(output_dir):
+            os.makedirs(output_dir, exist_ok=True)
+        
+        # 创建输出视频文件
+        fourcc = cv.VideoWriter_fourcc(*'mp4v')
+        out = cv.VideoWriter(output_video_path, fourcc, fps, (width, height))
+        
+        # 重置所有模块
+        self.head_pose_estimator = HeadPoseEstimator(moving_average_window=10)
+        self.blink_detector = BlinkDetector()
+        self.attention_calculator = AttentionScoreCalculator(window_size=30)
+        
+        frame_count = 0
+        calibration_frames = []
+        calibration_frame_count = 10
+        attention_scores_list = []
+        skip_frames = int(skip_initial_seconds * fps)  # 跳过的帧数
+        
+        try:
+            while True:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                
+                frame_count += 1
+                
+                # 处理帧
+                processed_frame, data_dict = self.process_frame(
+                    frame,
+                    enable_blink=True,
+                    auto_calibrate=False
+                )
+                
+                # 视频模式下的校准逻辑
+                if (
+                    data_dict
+                    and data_dict.get("raw_angles")
+                    and self.head_pose_estimator.initial_pitch is None
+                ):
+                    pitch, yaw, roll = data_dict["raw_angles"]
+                    calibration_frames.append([pitch, yaw, roll])
+                    
+                    if len(calibration_frames) >= calibration_frame_count:
+                        avg_pitch = sum(f[0] for f in calibration_frames) / len(calibration_frames)
+                        avg_yaw = sum(f[1] for f in calibration_frames) / len(calibration_frames)
+                        avg_roll = sum(f[2] for f in calibration_frames) / len(calibration_frames)
+                        
+                        self.head_pose_estimator.calibrate(avg_pitch, avg_yaw, avg_roll)
+                
+                # 记录注意力分数（跳过初始几秒）
+                if data_dict and frame_count > skip_frames:
+                    attention_score = data_dict.get('attention_score')
+                    if attention_score is not None:
+                        attention_scores_list.append(float(attention_score))
+                
+                # 写入输出视频
+                out.write(processed_frame)
+        
+        finally:
+            cap.release()
+            out.release()
+            self.data_logger.close()
+        
+        # 计算统计信息
+        if attention_scores_list:
+            avg_score = float(np.mean(attention_scores_list))
+            max_score = float(np.max(attention_scores_list))
+            min_score = float(np.min(attention_scores_list))
+        else:
+            avg_score = 0.0
+            max_score = 0.0
+            min_score = 0.0
+        
+        # 生成分析数据
+        analysis_data = {
+            'total_frames': frame_count,
+            'processed_frames': len(attention_scores_list),
+            'skipped_frames': skip_frames,
+            'fps': fps,
+            'scores_distribution': {
+                'count': len(attention_scores_list),
+                'scores': attention_scores_list[:100] if len(attention_scores_list) > 100 else attention_scores_list  # 只保存前100个分数
+            }
+        }
+        
+        return {
+            'avg_focus_score': Decimal(str(round(avg_score, 2))),
+            'max_focus_score': Decimal(str(round(max_score, 2))),
+            'min_focus_score': Decimal(str(round(min_score, 2))),
+            'duration_seconds': int(duration),
+            'attention_scores_list': attention_scores_list,
+            'analysis_data': analysis_data
+        }
+    
+    def process_realtime_camera_with_window(
+        self,
+        output_video_path: str,
+        camera_index: int = 0,
+        skip_initial_seconds: float = 2.0
+    ) -> Dict:
+        """
+        从摄像头实时捕获并处理视频，显示窗口，用户关闭窗口时保存结果
+        
+        Args:
+            output_video_path: 输出视频文件路径
+            camera_index: 摄像头索引，默认0
+            skip_initial_seconds: 跳过初始几秒的数据（用于剔除初始100分）
+        
+        Returns:
+            dict: 包含处理结果的字典
+                - avg_focus_score: 平均专注度分数
+                - max_focus_score: 最高专注度分数
+                - min_focus_score: 最低专注度分数
+                - duration_seconds: 视频时长（秒）
+                - attention_scores_list: 所有帧的分数列表
+                - analysis_data: 详细分析数据
+        """
+        import time
+        
+        # 打开摄像头
+        cap = cv.VideoCapture(camera_index)
+        
+        if not cap.isOpened():
+            raise RuntimeError(f"无法打开摄像头 (索引: {camera_index})")
+        
+        # 获取摄像头属性
+        fps = cap.get(cv.CAP_PROP_FPS)
+        if fps <= 0:
+            fps = 30.0  # 默认30fps
+        fps = int(fps)
+        width = int(cap.get(cv.CAP_PROP_FRAME_WIDTH))
+        height = int(cap.get(cv.CAP_PROP_FRAME_HEIGHT))
+        
+        # 如果无法获取分辨率，使用默认值
+        if width <= 0 or height <= 0:
+            width = 640
+            height = 480
+            cap.set(cv.CAP_PROP_FRAME_WIDTH, width)
+            cap.set(cv.CAP_PROP_FRAME_HEIGHT, height)
+        
+        # 确保输出目录存在
+        output_dir = os.path.dirname(output_video_path)
+        if output_dir and not os.path.exists(output_dir):
+            os.makedirs(output_dir, exist_ok=True)
+        
+        # 创建输出视频文件
+        fourcc = cv.VideoWriter_fourcc(*'mp4v')
+        out = cv.VideoWriter(output_video_path, fourcc, fps, (width, height))
+        
+        # 重置所有模块
+        self.head_pose_estimator = HeadPoseEstimator(moving_average_window=10)
+        self.blink_detector = BlinkDetector()
+        self.attention_calculator = AttentionScoreCalculator(window_size=30)
+        
+        frame_count = 0
+        calibration_frames = []
+        calibration_frame_count = 10
+        attention_scores_list = []
+        skip_frames = int(skip_initial_seconds * fps)  # 跳过的帧数
+        
+        # 记录开始时间
+        start_time = time.time()
+        
+        # 窗口名称（使用英文避免编码问题）
+        window_name = "Real-time Attention Analysis - Press 'q' or Close Window to Stop"
+        
+        try:
+            while True:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                
+                frame_count += 1
+                
+                # 处理帧
+                processed_frame, data_dict = self.process_frame(
+                    frame,
+                    enable_blink=True,
+                    auto_calibrate=False
+                )
+                
+                # 视频模式下的校准逻辑
+                if (
+                    data_dict
+                    and data_dict.get("raw_angles")
+                    and self.head_pose_estimator.initial_pitch is None
+                ):
+                    pitch, yaw, roll = data_dict["raw_angles"]
+                    calibration_frames.append([pitch, yaw, roll])
+                    
+                    if len(calibration_frames) >= calibration_frame_count:
+                        avg_pitch = sum(f[0] for f in calibration_frames) / len(calibration_frames)
+                        avg_yaw = sum(f[1] for f in calibration_frames) / len(calibration_frames)
+                        avg_roll = sum(f[2] for f in calibration_frames) / len(calibration_frames)
+                        
+                        self.head_pose_estimator.calibrate(avg_pitch, avg_yaw, avg_roll)
+                
+                if data_dict:
+                    # 记录注意力分数（跳过初始几秒）
+                    if frame_count > skip_frames:
+                        attention_score = data_dict.get('attention_score')
+                        if attention_score is not None:
+                            attention_scores_list.append(float(attention_score))
+                    
+                    # 绘制屏幕数据（显示分数和参数）
+                    self.visualizer.draw_on_screen_data(
+                        processed_frame,
+                        data_dict.get('blink_count', 0),
+                        data_dict.get('head_pose_data'),
+                        is_recording=True,
+                        attention_score=data_dict.get('attention_score'),
+                        attention_scores=data_dict.get('attention_scores')
+                    )
+                
+                # 写入输出视频
+                out.write(processed_frame)
+                
+                # 显示处理后的帧
+                cv.imshow(window_name, processed_frame)
+                
+                # 检查窗口是否被关闭（按'q'键或关闭窗口）
+                key = cv.waitKey(1) & 0xFF
+                if key == ord('q'):
+                    break
+                
+                # 检查窗口是否还存在（用户关闭窗口）
+                # 如果窗口不存在，getWindowProperty会返回-1
+                try:
+                    window_prop = cv.getWindowProperty(window_name, cv.WND_PROP_VISIBLE)
+                    if window_prop < 1:
+                        # 窗口已被关闭
+                        break
+                except cv.error:
+                    # 窗口不存在（已被关闭）
+                    break
+        
+        finally:
+            cap.release()
+            out.release()
+            self.data_logger.close()
+            # 关闭所有OpenCV窗口
+            try:
+                cv.destroyAllWindows()
+            except:
+                pass
+        
+        # 计算实际录制时长
+        actual_duration = time.time() - start_time
+        
+        # 计算统计信息
+        if attention_scores_list:
+            avg_score = float(np.mean(attention_scores_list))
+            max_score = float(np.max(attention_scores_list))
+            min_score = float(np.min(attention_scores_list))
+        else:
+            avg_score = 0.0
+            max_score = 0.0
+            min_score = 0.0
+        
+        # 生成分析数据
+        analysis_data = {
+            'total_frames': frame_count,
+            'processed_frames': len(attention_scores_list),
+            'skipped_frames': skip_frames,
+            'fps': fps,
+            'scores_distribution': {
+                'count': len(attention_scores_list),
+                'scores': attention_scores_list[:100] if len(attention_scores_list) > 100 else attention_scores_list  # 只保存前100个分数
+            }
+        }
+        
+        return {
+            'avg_focus_score': Decimal(str(round(avg_score, 2))),
+            'max_focus_score': Decimal(str(round(max_score, 2))),
+            'min_focus_score': Decimal(str(round(min_score, 2))),
+            'duration_seconds': int(actual_duration),
+            'attention_scores_list': attention_scores_list,
+            'analysis_data': analysis_data
+        }
+    
+    def process_realtime_camera(
+        self,
+        output_video_path: str,
+        duration_seconds: int = 60,
+        camera_index: int = 0,
+        skip_initial_seconds: float = 2.0
+    ) -> Dict:
+        """
+        从摄像头实时捕获并处理视频
+        
+        Args:
+            output_video_path: 输出视频文件路径
+            duration_seconds: 录制时长（秒）
+            camera_index: 摄像头索引，默认0
+            skip_initial_seconds: 跳过初始几秒的数据（用于剔除初始100分）
+        
+        Returns:
+            dict: 包含处理结果的字典
+                - avg_focus_score: 平均专注度分数
+                - max_focus_score: 最高专注度分数
+                - min_focus_score: 最低专注度分数
+                - duration_seconds: 视频时长（秒）
+                - attention_scores_list: 所有帧的分数列表
+                - analysis_data: 详细分析数据
+        """
+        import time
+        
+        # 打开摄像头
+        cap = cv.VideoCapture(camera_index)
+        
+        if not cap.isOpened():
+            raise RuntimeError(f"无法打开摄像头 (索引: {camera_index})")
+        
+        # 获取摄像头属性
+        fps = cap.get(cv.CAP_PROP_FPS)
+        if fps <= 0:
+            fps = 30.0  # 默认30fps
+        fps = int(fps)
+        width = int(cap.get(cv.CAP_PROP_FRAME_WIDTH))
+        height = int(cap.get(cv.CAP_PROP_FRAME_HEIGHT))
+        
+        # 如果无法获取分辨率，使用默认值
+        if width <= 0 or height <= 0:
+            width = 640
+            height = 480
+            cap.set(cv.CAP_PROP_FRAME_WIDTH, width)
+            cap.set(cv.CAP_PROP_FRAME_HEIGHT, height)
+        
+        # 确保输出目录存在
+        output_dir = os.path.dirname(output_video_path)
+        if output_dir and not os.path.exists(output_dir):
+            os.makedirs(output_dir, exist_ok=True)
+        
+        # 创建输出视频文件
+        fourcc = cv.VideoWriter_fourcc(*'mp4v')
+        out = cv.VideoWriter(output_video_path, fourcc, fps, (width, height))
+        
+        # 重置所有模块
+        self.head_pose_estimator = HeadPoseEstimator(moving_average_window=10)
+        self.blink_detector = BlinkDetector()
+        self.attention_calculator = AttentionScoreCalculator(window_size=30)
+        
+        frame_count = 0
+        calibration_frames = []
+        calibration_frame_count = 10
+        attention_scores_list = []
+        skip_frames = int(skip_initial_seconds * fps)  # 跳过的帧数
+        
+        # 计算结束时间
+        start_time = time.time()
+        end_time = start_time + duration_seconds
+        
+        try:
+            while time.time() < end_time:
+                ret, frame = cap.read()
+                if not ret:
+                    break
+                
+                frame_count += 1
+                
+                # 处理帧
+                processed_frame, data_dict = self.process_frame(
+                    frame,
+                    enable_blink=True,
+                    auto_calibrate=False
+                )
+                
+                # 视频模式下的校准逻辑
+                if (
+                    data_dict
+                    and data_dict.get("raw_angles")
+                    and self.head_pose_estimator.initial_pitch is None
+                ):
+                    pitch, yaw, roll = data_dict["raw_angles"]
+                    calibration_frames.append([pitch, yaw, roll])
+                    
+                    if len(calibration_frames) >= calibration_frame_count:
+                        avg_pitch = sum(f[0] for f in calibration_frames) / len(calibration_frames)
+                        avg_yaw = sum(f[1] for f in calibration_frames) / len(calibration_frames)
+                        avg_roll = sum(f[2] for f in calibration_frames) / len(calibration_frames)
+                        
+                        self.head_pose_estimator.calibrate(avg_pitch, avg_yaw, avg_roll)
+                
+                # 记录注意力分数（跳过初始几秒）
+                if data_dict and frame_count > skip_frames:
+                    attention_score = data_dict.get('attention_score')
+                    if attention_score is not None:
+                        attention_scores_list.append(float(attention_score))
+                
+                # 写入输出视频
+                out.write(processed_frame)
+        
+        finally:
+            cap.release()
+            out.release()
+            self.data_logger.close()
+        
+        # 计算实际录制时长
+        actual_duration = time.time() - start_time
+        
+        # 计算统计信息
+        if attention_scores_list:
+            avg_score = float(np.mean(attention_scores_list))
+            max_score = float(np.max(attention_scores_list))
+            min_score = float(np.min(attention_scores_list))
+        else:
+            avg_score = 0.0
+            max_score = 0.0
+            min_score = 0.0
+        
+        # 生成分析数据
+        analysis_data = {
+            'total_frames': frame_count,
+            'processed_frames': len(attention_scores_list),
+            'skipped_frames': skip_frames,
+            'fps': fps,
+            'scores_distribution': {
+                'count': len(attention_scores_list),
+                'scores': attention_scores_list[:100] if len(attention_scores_list) > 100 else attention_scores_list  # 只保存前100个分数
+            }
+        }
+        
+        return {
+            'avg_focus_score': Decimal(str(round(avg_score, 2))),
+            'max_focus_score': Decimal(str(round(max_score, 2))),
+            'min_focus_score': Decimal(str(round(min_score, 2))),
+            'duration_seconds': int(actual_duration),
+            'attention_scores_list': attention_scores_list,
+            'analysis_data': analysis_data
+        }
+    
+    def process_realtime_video(
+        self,
+        video_data: str,
+        output_video_path: str,
+        duration_seconds: Optional[int] = None,
+        skip_initial_seconds: float = 2.0
+    ) -> Dict:
+        """
+        处理实时视频流（已废弃，保留用于兼容性）
+        
+        Args:
+            video_data: base64编码的视频数据或视频文件路径
+            output_video_path: 输出视频文件路径
+            duration_seconds: 视频时长（秒），如果提供则使用，否则从视频中获取
+            skip_initial_seconds: 跳过初始几秒的数据（用于剔除初始100分）
+        
+        Returns:
+            dict: 包含处理结果的字典
+        """
+        import base64
+        import tempfile
+        
+        # 判断是base64还是文件路径
+        if os.path.exists(video_data):
+            # 是文件路径
+            input_video_path = video_data
+        else:
+            # 是base64编码
+            try:
+                # 解码base64
+                video_bytes = base64.b64decode(video_data)
+                # 创建临时文件
+                with tempfile.NamedTemporaryFile(delete=False, suffix='.mp4') as tmp_file:
+                    tmp_file.write(video_bytes)
+                    input_video_path = tmp_file.name
+            except Exception as e:
+                raise ValueError(f"无法解码视频数据: {str(e)}")
+        
+        try:
+            # 使用process_video处理
+            result = self.process_video(input_video_path, output_video_path, skip_initial_seconds)
+            
+            # 如果提供了duration_seconds，使用它
+            if duration_seconds:
+                result['duration_seconds'] = duration_seconds
+            
+            return result
+        finally:
+            # 如果是临时文件，删除它
+            if not os.path.exists(video_data) and os.path.exists(input_video_path):
+                try:
+                    os.unlink(input_video_path)
+                except:
+                    pass
+

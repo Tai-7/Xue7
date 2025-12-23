@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Enum, TIMESTAMP, Text, ForeignKey
+from sqlalchemy import Column, String, Enum, TIMESTAMP, Text, ForeignKey, Integer
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from core.database import Base
@@ -6,7 +6,7 @@ from core.database import Base
 class Approval(Base):
     __tablename__ = "approvals"
 
-    approval_id = Column(String(36), primary_key=True, default=func.uuid())
+    approval_id = Column(Integer, primary_key=True, autoincrement=True)
     applicant_username = Column(String(50), nullable=False)
     applicant_phone = Column(String(20), nullable=False)
     password_hash = Column(String(255), nullable=False)
@@ -15,7 +15,7 @@ class Approval(Base):
     target_class = Column(String(50))
     status = Column(Enum('pending', 'approved', 'rejected', name='approval_status'), nullable=False, default='pending')
     reviewed_at = Column(TIMESTAMP)
-    reviewed_by = Column(String(36), ForeignKey("users.user_id"))
+    reviewed_by = Column(Integer, ForeignKey("users.user_id"))
     created_at = Column(TIMESTAMP, default=func.now())
     notes = Column(Text)
 
