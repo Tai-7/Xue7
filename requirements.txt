@@ -20,3 +20,4 @@ requests>=2.31.0  # HTTP客户端库，用于测试脚本
 mediapipe>=0.10.0
 opencv-python>=4.8.0
 numpy>=1.24.0
+matplotlib>=3.7.0  # 用于生成折线图

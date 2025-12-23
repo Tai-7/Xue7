@@ -47,7 +47,7 @@ except (ImportError, AttributeError) as e:
 
 class VideoProcessor:
     """视频处理器，封装算法逻辑"""
-    
+
     def __init__(self):
         """初始化所有算法模块"""
         self.face_processor = FaceLandmarksProcessor()
@@ -57,6 +57,304 @@ class VideoProcessor:
         self.attention_calculator = AttentionScoreCalculator(window_size=30)
         self.visualizer = Visualizer()
         self.data_logger = DataLogger()
+    
+    def _draw_realtime_chart(
+        self, 
+        scores_history: List[float], 
+        times_history: List[float],
+        chart_width: int = 640,
+        chart_height: int = 360
+    ) -> np.ndarray:
+        """
+        绘制实时折线图
+        
+        Args:
+            scores_history: 专注度分数历史列表
+            times_history: 时间历史列表（秒）
+            chart_width: 图表宽度
+            chart_height: 图表高度
+        
+        Returns:
+            绘制好的图表图像（BGR格式）
+        """
+        if not scores_history or not times_history:
+            # 返回空白图表
+            chart = np.ones((chart_height, chart_width, 3), dtype=np.uint8) * 255
+            cv.putText(chart, "Waiting for data...", (10, chart_height // 2), 
+                      cv.FONT_HERSHEY_SIMPLEX, 0.7, (128, 128, 128), 2)
+            return chart
+        
+        # 创建空白图表
+        chart = np.ones((chart_height, chart_width, 3), dtype=np.uint8) * 255
+        
+        # 设置边距
+        margin_left = 60
+        margin_right = 20
+        margin_top = 20
+        margin_bottom = 40
+        plot_width = chart_width - margin_left - margin_right
+        plot_height = chart_height - margin_top - margin_bottom
+        
+        # 计算数据范围
+        if len(scores_history) > 0:
+            min_score = max(0, min(scores_history) - 5)
+            max_score = min(100, max(scores_history) + 5)
+            if max_score - min_score < 10:
+                min_score = max(0, min_score - 10)
+                max_score = min(100, max_score + 10)
+        else:
+            min_score = 0
+            max_score = 100
+        
+        time_range = times_history[-1] - times_history[0] if len(times_history) > 1 else 1.0
+        if time_range < 1.0:
+            time_range = 1.0
+        
+        # 绘制坐标轴
+        # Y轴（分数）
+        cv.line(chart, (margin_left, margin_top), 
+                (margin_left, chart_height - margin_bottom), (0, 0, 0), 2)
+        # X轴（时间）
+        cv.line(chart, (margin_left, chart_height - margin_bottom), 
+                (chart_width - margin_right, chart_height - margin_bottom), (0, 0, 0), 2)
+        
+        # 绘制Y轴标签（分数）
+        for i in range(0, 101, 20):
+            y_pos = chart_height - margin_bottom - int((i - min_score) / (max_score - min_score) * plot_height)
+            if margin_top <= y_pos <= chart_height - margin_bottom:
+                cv.putText(chart, str(i), (5, y_pos + 5), 
+                          cv.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1)
+                cv.line(chart, (margin_left - 5, y_pos), (margin_left, y_pos), (200, 200, 200), 1)
+        
+        # 绘制X轴标签（时间）
+        if len(times_history) > 1:
+            num_labels = 5
+            for i in range(num_labels + 1):
+                x_pos = margin_left + int(i / num_labels * plot_width)
+                time_val = times_history[0] + i / num_labels * time_range
+                label = f"{time_val:.1f}s"
+                cv.putText(chart, label, (x_pos - 20, chart_height - margin_bottom + 20), 
+                          cv.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 1)
+                cv.line(chart, (x_pos, chart_height - margin_bottom), 
+                       (x_pos, chart_height - margin_bottom + 5), (200, 200, 200), 1)
+        
+        # 绘制折线图
+        if len(scores_history) > 1:
+            points = []
+            for i in range(len(scores_history)):
+                x = margin_left + int((times_history[i] - times_history[0]) / time_range * plot_width)
+                y = chart_height - margin_bottom - int((scores_history[i] - min_score) / (max_score - min_score) * plot_height)
+                points.append((x, y))
+            
+            # 绘制折线
+            for i in range(len(points) - 1):
+                color = (0, 255, 0) if scores_history[i] >= 70 else (0, 165, 255) if scores_history[i] >= 50 else (0, 0, 255)
+                cv.line(chart, points[i], points[i + 1], color, 2)
+            
+            # 绘制数据点
+            for i, (x, y) in enumerate(points):
+                color = (0, 255, 0) if scores_history[i] >= 70 else (0, 165, 255) if scores_history[i] >= 50 else (0, 0, 255)
+                cv.circle(chart, (x, y), 3, color, -1)
+        
+        # 绘制标题和标签
+        cv.putText(chart, "Attention Score", (margin_left + 10, 15), 
+                  cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+        cv.putText(chart, "Time (s)", (chart_width // 2 - 40, chart_height - 5), 
+                  cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+        
+        # 显示当前分数（如果有）
+        if scores_history:
+            current_score = scores_history[-1]
+            score_text = f"Current: {current_score:.1f}"
+            color = (0, 255, 0) if current_score >= 70 else (0, 165, 255) if current_score >= 50 else (0, 0, 255)
+            cv.putText(chart, score_text, (chart_width - 150, 15), 
+                      cv.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+        
+        return chart
+    
+    def _generate_chart_image(
+        self,
+        scores_list: List[float],
+        duration_seconds: int,
+        output_path: str
+    ) -> str:
+        """
+        生成折线图并保存为图片
+        
+        Args:
+            scores_list: 专注度分数列表
+            duration_seconds: 视频时长（秒）
+            output_path: 输出图片路径
+        
+        Returns:
+            保存的图片路径
+        """
+        try:
+            import matplotlib
+            matplotlib.use('Agg')  # 使用非交互式后端
+            import matplotlib.pyplot as plt
+            import matplotlib.font_manager as fm
+            
+            # 设置中文字体（避免中文乱码）
+            plt.rcParams['font.sans-serif'] = ['SimHei', 'Microsoft YaHei', 'Arial Unicode MS']
+            plt.rcParams['axes.unicode_minus'] = False
+            
+            # 生成时间轴
+            if duration_seconds > 0 and len(scores_list) > 0:
+                time_points = [i * duration_seconds / len(scores_list) for i in range(len(scores_list))]
+            else:
+                time_points = list(range(len(scores_list)))
+            
+            # 创建图表
+            fig, ax = plt.subplots(figsize=(10, 6))
+            
+            # 绘制折线图
+            if len(scores_list) > 0:
+                # 根据分数设置颜色
+                colors = ['green' if s >= 70 else 'orange' if s >= 50 else 'red' for s in scores_list]
+                ax.plot(time_points, scores_list, linewidth=2, alpha=0.7, color='blue')
+                ax.scatter(time_points, scores_list, c=colors, s=20, alpha=0.8, zorder=5)
+            
+            # 设置标题和标签
+            ax.set_xlabel('Time (seconds)', fontsize=12)
+            ax.set_ylabel('Attention Score', fontsize=12)
+            ax.set_title('Attention Score Over Time', fontsize=14, fontweight='bold')
+            
+            # 设置Y轴范围
+            ax.set_ylim(0, 100)
+            ax.set_xlim(0, max(time_points) if time_points else 1)
+            
+            # 添加网格
+            ax.grid(True, alpha=0.3, linestyle='--')
+            
+            # 添加平均线
+            if len(scores_list) > 0:
+                avg_score = np.mean(scores_list)
+                ax.axhline(y=avg_score, color='red', linestyle='--', linewidth=1.5, 
+                          label=f'Average: {avg_score:.1f}')
+                ax.legend()
+            
+            # 保存图片
+            plt.tight_layout()
+            plt.savefig(output_path, dpi=150, bbox_inches='tight')
+            plt.close()
+            
+            return output_path
+        except ImportError:
+            # 如果matplotlib不可用，使用OpenCV生成简单图表
+            return self._generate_chart_image_opencv(scores_list, duration_seconds, output_path)
+    
+    def _generate_chart_image_opencv(
+        self,
+        scores_list: List[float],
+        duration_seconds: int,
+        output_path: str
+    ) -> str:
+        """
+        使用OpenCV生成折线图（matplotlib不可用时的备选方案）
+        
+        Args:
+            scores_list: 专注度分数列表
+            duration_seconds: 视频时长（秒）
+            output_path: 输出图片路径
+        
+        Returns:
+            保存的图片路径
+        """
+        chart_width = 1200
+        chart_height = 600
+        
+        # 创建空白图表
+        chart = np.ones((chart_height, chart_width, 3), dtype=np.uint8) * 255
+        
+        if not scores_list:
+            cv.putText(chart, "No data available", (chart_width // 2 - 100, chart_height // 2), 
+                      cv.FONT_HERSHEY_SIMPLEX, 1, (128, 128, 128), 2)
+            cv.imwrite(output_path, chart)
+            return output_path
+        
+        # 设置边距
+        margin_left = 80
+        margin_right = 40
+        margin_top = 40
+        margin_bottom = 60
+        plot_width = chart_width - margin_left - margin_right
+        plot_height = chart_height - margin_top - margin_bottom
+        
+        # 生成时间轴
+        if duration_seconds > 0:
+            time_points = [i * duration_seconds / len(scores_list) for i in range(len(scores_list))]
+        else:
+            time_points = list(range(len(scores_list)))
+        
+        # 计算数据范围
+        min_score = max(0, min(scores_list) - 5)
+        max_score = min(100, max(scores_list) + 5)
+        if max_score - min_score < 10:
+            min_score = max(0, min_score - 10)
+            max_score = min(100, max_score + 10)
+        
+        time_range = max(time_points) - min(time_points) if len(time_points) > 1 else 1.0
+        
+        # 绘制坐标轴
+        cv.line(chart, (margin_left, margin_top), 
+                (margin_left, chart_height - margin_bottom), (0, 0, 0), 3)
+        cv.line(chart, (margin_left, chart_height - margin_bottom), 
+                (chart_width - margin_right, chart_height - margin_bottom), (0, 0, 0), 3)
+        
+        # 绘制Y轴标签
+        for i in range(0, 101, 10):
+            y_pos = chart_height - margin_bottom - int((i - min_score) / (max_score - min_score) * plot_height)
+            if margin_top <= y_pos <= chart_height - margin_bottom:
+                cv.putText(chart, str(i), (margin_left - 50, y_pos + 5), 
+                          cv.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
+                cv.line(chart, (margin_left - 10, y_pos), (margin_left, y_pos), (200, 200, 200), 1)
+        
+        # 绘制X轴标签
+        num_labels = 10
+        for i in range(num_labels + 1):
+            x_pos = margin_left + int(i / num_labels * plot_width)
+            time_val = min(time_points) + i / num_labels * time_range
+            label = f"{time_val:.1f}"
+            cv.putText(chart, label, (x_pos - 20, chart_height - margin_bottom + 30), 
+                      cv.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+        
+        # 绘制折线图
+        points = []
+        for i in range(len(scores_list)):
+            x = margin_left + int((time_points[i] - min(time_points)) / time_range * plot_width)
+            y = chart_height - margin_bottom - int((scores_list[i] - min_score) / (max_score - min_score) * plot_height)
+            points.append((x, y))
+        
+        # 绘制折线
+        for i in range(len(points) - 1):
+            color = (0, 255, 0) if scores_list[i] >= 70 else (0, 165, 255) if scores_list[i] >= 50 else (0, 0, 255)
+            cv.line(chart, points[i], points[i + 1], color, 3)
+        
+        # 绘制数据点
+        for i, (x, y) in enumerate(points):
+            color = (0, 255, 0) if scores_list[i] >= 70 else (0, 165, 255) if scores_list[i] >= 50 else (0, 0, 255)
+            cv.circle(chart, (x, y), 4, color, -1)
+        
+        # 绘制平均线
+        if len(scores_list) > 0:
+            avg_score = np.mean(scores_list)
+            avg_y = chart_height - margin_bottom - int((avg_score - min_score) / (max_score - min_score) * plot_height)
+            cv.line(chart, (margin_left, avg_y), (chart_width - margin_right, avg_y), 
+                   (0, 0, 255), 2, cv.LINE_AA)
+            avg_text = f"Avg: {avg_score:.1f}"
+            cv.putText(chart, avg_text, (chart_width - margin_right - 100, avg_y - 10), 
+                      cv.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+        
+        # 绘制标题
+        cv.putText(chart, "Attention Score Over Time", (chart_width // 2 - 150, 25), 
+                  cv.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 2)
+        cv.putText(chart, "Time (seconds)", (chart_width // 2 - 60, chart_height - 10), 
+                  cv.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 0), 2)
+        
+        # 保存图片
+        cv.imwrite(output_path, chart)
+        return output_path
     
     def process_frame(
         self, 
@@ -283,6 +581,14 @@ class VideoProcessor:
             max_score = 0.0
             min_score = 0.0
         
+        # 生成折线图（如果有数据）
+        chart_image_path = None
+        if attention_scores_list:
+            chart_dir = os.path.dirname(output_video_path)
+            chart_filename = os.path.splitext(os.path.basename(output_video_path))[0] + "_chart.png"
+            chart_image_path = os.path.join(chart_dir, chart_filename)
+            self._generate_chart_image(attention_scores_list, int(duration), chart_image_path)
+        
         # 生成分析数据
         analysis_data = {
             'total_frames': frame_count,
@@ -292,7 +598,8 @@ class VideoProcessor:
             'scores_distribution': {
                 'count': len(attention_scores_list),
                 'scores': attention_scores_list[:100] if len(attention_scores_list) > 100 else attention_scores_list  # 只保存前100个分数
-            }
+            },
+            'chart_image_path': chart_image_path  # 添加折线图路径
         }
         
         return {
@@ -375,6 +682,11 @@ class VideoProcessor:
         
         # 窗口名称（使用英文避免编码问题）
         window_name = "Real-time Attention Analysis - Press 'q' or Close Window to Stop"
+        chart_window_name = "Attention Score Chart - Real-time"
+        
+        # 实时折线图数据
+        realtime_scores = []
+        realtime_times = []
         
         try:
             while True:
@@ -409,10 +721,19 @@ class VideoProcessor:
                 
                 if data_dict:
                     # 记录注意力分数（跳过初始几秒）
+                    current_time = time.time() - start_time
                     if frame_count > skip_frames:
                         attention_score = data_dict.get('attention_score')
                         if attention_score is not None:
-                            attention_scores_list.append(float(attention_score))
+                            score_float = float(attention_score)
+                            attention_scores_list.append(score_float)
+                            # 更新实时折线图数据
+                            realtime_scores.append(score_float)
+                            realtime_times.append(current_time)
+                            # 只保留最近60秒的数据（避免内存过大）
+                            if len(realtime_times) > 0 and realtime_times[-1] - realtime_times[0] > 60:
+                                realtime_scores.pop(0)
+                                realtime_times.pop(0)
                     
                     # 绘制屏幕数据（显示分数和参数）
                     self.visualizer.draw_on_screen_data(
@@ -429,6 +750,11 @@ class VideoProcessor:
                 
                 # 显示处理后的帧
                 cv.imshow(window_name, processed_frame)
+                
+                # 绘制并显示实时折线图
+                if len(realtime_scores) > 0:
+                    chart_image = self._draw_realtime_chart(realtime_scores, realtime_times)
+                    cv.imshow(chart_window_name, chart_image)
                 
                 # 检查窗口是否被关闭（按'q'键或关闭窗口）
                 key = cv.waitKey(1) & 0xFF
@@ -469,6 +795,14 @@ class VideoProcessor:
             max_score = 0.0
             min_score = 0.0
         
+        # 生成折线图（如果有数据）
+        chart_image_path = None
+        if attention_scores_list:
+            chart_dir = os.path.dirname(output_video_path)
+            chart_filename = os.path.splitext(os.path.basename(output_video_path))[0] + "_chart.png"
+            chart_image_path = os.path.join(chart_dir, chart_filename)
+            self._generate_chart_image(attention_scores_list, int(actual_duration), chart_image_path)
+        
         # 生成分析数据
         analysis_data = {
             'total_frames': frame_count,
@@ -478,7 +812,8 @@ class VideoProcessor:
             'scores_distribution': {
                 'count': len(attention_scores_list),
                 'scores': attention_scores_list[:100] if len(attention_scores_list) > 100 else attention_scores_list  # 只保存前100个分数
-            }
+            },
+            'chart_image_path': chart_image_path  # 添加折线图路径
         }
         
         return {

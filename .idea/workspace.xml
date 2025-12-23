@@ -5,29 +5,10 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="bd597da0-65cc-4620-b5b3-15ee73d1f7d9" name="更改" comment="教师及学生端除查看专注度及上传相关接口外、其余代码开发">
-      <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention/face_landmarks.py" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention/face_landmarks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/admin/approval.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/admin/approval.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/admin/user.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/admin/user.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/deps.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/deps.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/student/record.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/student/record.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/teacher/approval.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/teacher/approval.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/teacher/classes.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/teacher/classes.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/teacher/record.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/teacher/record.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/models/approval.py" beforeDir="false" afterPath="$PROJECT_DIR$/models/approval.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/models/classes.py" beforeDir="false" afterPath="$PROJECT_DIR$/models/classes.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/models/focus_record.py" beforeDir="false" afterPath="$PROJECT_DIR$/models/focus_record.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/models/user.py" beforeDir="false" afterPath="$PROJECT_DIR$/models/user.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/schemas/approval.py" beforeDir="false" afterPath="$PROJECT_DIR$/schemas/approval.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/schemas/classes.py" beforeDir="false" afterPath="$PROJECT_DIR$/schemas/classes.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/schemas/focus_record.py" beforeDir="false" afterPath="$PROJECT_DIR$/schemas/focus_record.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/schemas/user.py" beforeDir="false" afterPath="$PROJECT_DIR$/schemas/user.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/create_tables.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/create_tables.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/init_test_data.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/init_test_data.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/services/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/services/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/services/video_processor.py" beforeDir="false" afterPath="$PROJECT_DIR$/services/video_processor.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -170,7 +151,7 @@
       <workItem from="1766411042839" duration="2511000" />
       <workItem from="1766417331178" duration="19000" />
       <workItem from="1766488941343" duration="7294000" />
-      <workItem from="1766501680440" duration="5049000" />
+      <workItem from="1766501680440" duration="6138000" />
     </task>
     <task id="LOCAL-00001" summary="Test1">
       <option name="closed" value="true" />
