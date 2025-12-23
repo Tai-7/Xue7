@@ -5,6 +5,7 @@ import os
 
 # 导入路由
 from api.common.auth import router as auth_router
+from api.common.test_auth import router as test_auth_router
 from api.admin import approval_router as admin_approval_router, user_router as admin_user_router
 from api.teacher import approval_router as teacher_approval_router, class_router as teacher_class_router, record_router as teacher_record_router
 from api.student import record_router as student_record_router
@@ -40,6 +41,8 @@ app.add_middleware(
 # 注册路由
 # 通用认证路由
 app.include_router(auth_router, prefix="/api")
+# 测试路由（用于调试）
+app.include_router(test_auth_router, prefix="/api")
 
 # 管理员路由
 app.include_router(admin_approval_router, prefix="/api/admin")

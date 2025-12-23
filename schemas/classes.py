@@ -17,17 +17,17 @@ class ClassCreate(ClassBase):
 class ClassResponse(ClassBase):
     model_config = ConfigDict(from_attributes=True)
     
-    class_id: int
-    created_by: Optional[int] = None
+    class_id: str
+    created_by: Optional[str] = None
     created_at: datetime
 
 class ClassMemberBase(BaseModel):
-    user_id: int
+    user_id: str
     role_in_class: ClassRole
 
 class ClassMemberResponse(ClassMemberBase):
     model_config = ConfigDict(from_attributes=True)
     
-    membership_id: int
+    membership_id: str
     joined_at: datetime
     user_info: Optional[dict] = None  # 可嵌套用户基本信息
