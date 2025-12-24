@@ -187,3 +187,97 @@ async def get_admin_or_teacher(
 # async def check_teacher_class_access(teacher_id: str, class_id: str, db: AsyncSession):
 #     """检查教师是否有权限管理指定班级"""
 #     pass
+
+
+async def get_current_user_websocket(
+    websocket: "WebSocket",
+    token: Optional[str] = None,
+    db: AsyncSession = None
+) -> User:
+    """
+    从WebSocket连接中获取当前用户（通过查询参数或Header传递JWT Token）
+    
+    Args:
+        websocket: WebSocket连接对象
+        token: JWT Token（从查询参数获取，格式：?token=xxx）
+        db: 数据库会话（需要从外部传入）
+    
+    Returns:
+        User: 当前用户对象
+    
+    Raises:
+        HTTPException: 如果认证失败
+    """
+    from fastapi import WebSocket, HTTPException, status
+    
+    # 从查询参数获取token
+    if not token:
+        # 尝试从查询参数获取
+        query_params = dict(websocket.query_params)
+        token = query_params.get("token")
+    
+    # 如果还是没有，尝试从Header获取（WebSocket可能不支持标准Authorization头）
+    if not token:
+        # WebSocket连接时，可以通过子协议或自定义头传递token
+        # 这里我们使用查询参数方式
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="缺少认证Token，请在WebSocket连接URL中添加token查询参数，例如：ws://host/ws/video?token=YOUR_JWT_TOKEN"
+        )
+    
+    try:
+        # 解码JWT令牌
+        payload = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM]
+        )
+        
+        username: str = payload.get("sub")
+        user_id_str: str = payload.get("user_id")
+        role: str = payload.get("role")
+        
+        if username is None or user_id_str is None or role is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token中缺少必要信息"
+            )
+        
+        user_id = int(user_id_str)
+        
+    except JWTError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Token无效或已过期: {str(e)}"
+        )
+    except (ValueError, TypeError) as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=f"Token格式错误: {str(e)}"
+        )
+    
+    # 从数据库获取用户
+    if db is None:
+        # 如果没有传入db，需要创建一个新的会话
+        from core.database import get_db
+        async for db_session in get_db():
+            db = db_session
+            break
+    
+    result = await db.execute(
+        select(User).where(
+            (User.user_id == user_id) &
+            (User.username == username) &
+            (User.role == role) &
+            (User.status == "active")  # 只允许活跃用户
+        )
+    )
+    user = result.scalar_one_or_none()
+    
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="用户不存在或账号已被封禁"
+        )
+    
+    return user

@@ -68,3 +68,21 @@ class AnalysisChartResponse(BaseModel):
     statistics: StatisticsSummary  # 统计摘要
     suggestions: List[str]  # 基于数据的改进建议
     trend_analysis: Optional[Dict[str, Any]] = None  # 趋势分析（如：上升/下降趋势）
+
+class BatchDeleteRequest(BaseModel):
+    """批量删除请求"""
+    record_ids: List[int]  # 要删除的记录ID列表
+
+class BatchDeleteResponse(BaseModel):
+    """批量删除响应"""
+    deleted_count: int  # 成功删除的记录数
+    failed_count: int  # 删除失败的记录数
+    failed_record_ids: List[int]  # 删除失败的记录ID列表
+    message: str  # 操作结果消息
+
+class ExportRequest(BaseModel):
+    """数据导出请求（可选，用于POST方式导出）"""
+    record_type: Optional[RecordType] = None  # 记录类型筛选
+    start_date: Optional[datetime] = None  # 开始日期
+    end_date: Optional[datetime] = None  # 结束日期
+    export_format: str = "csv"  # 导出格式：csv, excel, json

@@ -19,6 +19,7 @@ from core.security import (
 from core.config import settings
 from models.user import User
 from models.approval import Approval
+from models.classes import Class
 from schemas.user import UserLogin, Token, UserCreate, UserResponse
 from schemas.approval import ApprovalCreate
 
@@ -259,3 +260,37 @@ async def get_current_user_info(
     获取当前登录用户的详细信息
     """
     return current_user
+
+
+@router.get("/classes", summary="获取班级列表（用于注册时选择）")
+async def get_classes_list(
+        db: AsyncSession = Depends(get_db)
+):
+    """
+    获取所有班级列表，供用户注册时选择
+    
+    - **权限要求**: 无需认证（注册时使用）
+    - **功能说明**: 
+      - 返回数据库中所有班级的class_name列表
+      - 用于注册界面下拉选择框
+      - 按班级名称排序
+    - **返回内容**: 
+      - classes: 班级名称列表
+      - 每个班级包含: class_id, class_name, description
+    """
+    result = await db.execute(
+        select(Class.class_id, Class.class_name, Class.description)
+        .order_by(Class.class_name.asc())
+    )
+    classes = result.all()
+    
+    return {
+        "classes": [
+            {
+                "class_id": row[0],
+                "class_name": row[1],
+                "description": row[2]
+            }
+            for row in classes
+        ]
+    }

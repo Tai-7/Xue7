@@ -4,7 +4,8 @@
 import os
 import uuid
 from typing import Annotated, List, Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Response
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, func
 from datetime import datetime
@@ -21,7 +22,10 @@ from schemas.focus_record import (
     AlgorithmAnalysisResponse,
     AnalysisChartResponse,
     StatisticsSummary,
-    ChartDataPoint
+    ChartDataPoint,
+    BatchDeleteRequest,
+    BatchDeleteResponse,
+    ExportRequest
 )
 from services.video_processor import VideoProcessor
 
@@ -181,24 +185,29 @@ async def upload_video_for_analysis(
                 pass
 
 
-@router.post("/analyze/realtime", response_model=FocusRecordResponse, status_code=status.HTTP_201_CREATED, summary="实时视频专注度分析")
+@router.post("/analyze/realtime", response_model=FocusRecordResponse, status_code=status.HTTP_201_CREATED, summary="实时视频专注度分析（已废弃，请使用WebSocket接口）")
 async def analyze_realtime_video(
     current_user: Annotated[User, Depends(get_current_student)],
     db: AsyncSession = Depends(get_db)
 ):
     """
-    实时视频专注度分析（从摄像头捕获，显示窗口）
+    ⚠️ **此接口已废弃**，请使用 WebSocket 接口：`ws://host/ws/video?token=YOUR_JWT_TOKEN`
+    
+    实时视频专注度分析（从服务器端本地摄像头捕获，显示窗口）
+    
+    - **注意**: 此接口会在服务器端打开摄像头，无法采集学生端的画面
+    - **推荐**: 请使用 WebSocket 接口 `/ws/video`，前端采集视频流并发送给后端
     
     - **权限要求**: 学生
     - **功能说明**: 
-      - 从用户电脑摄像头（默认第一个摄像头）实时捕获视频流进行专注度分析
+      - 从服务器端本地摄像头（默认第一个摄像头）实时捕获视频流进行专注度分析
       - 打开窗口显示实时处理画面（摄像头画面+人脸识别+分数+参数）
       - 实时处理每一帧，计算专注度分数并显示在画面上
       - 通过UDP协议发送眼球追踪数据（算法内部实现）
       - 用户关闭窗口时，保存处理后的视频到指定路径
       - 保存分析结果到数据库
     - **流程**:
-      1. 打开默认摄像头（索引0）
+      1. 打开服务器端默认摄像头（索引0）
       2. 实时处理每一帧，在窗口显示处理后的画面
       3. 用户关闭窗口（按'q'键或直接关闭窗口）时结束录制
       4. 保存处理后的视频到指定路径
@@ -343,38 +352,6 @@ async def get_my_records(
     records = result.scalars().all()
     
     return [FocusRecordResponse.model_validate(record) for record in records]
-
-
-@router.get("/{record_id}", response_model=FocusRecordResponse, summary="获取专注度记录详情")
-async def get_record_detail(
-    record_id: int,
-    current_user: Annotated[User, Depends(get_current_student)],
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    获取指定专注度记录的详细信息
-    
-    - **权限要求**: 学生
-    - **权限验证**: 只能查看自己的记录
-    """
-    # 查询记录
-    result = await db.execute(
-        select(FocusRecord).where(
-            and_(
-                FocusRecord.record_id == record_id,
-                FocusRecord.uploader_id == current_user.user_id
-            )
-        )
-    )
-    record = result.scalar_one_or_none()
-    
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"记录不存在或无权访问 (record_id: {record_id})"
-        )
-    
-    return FocusRecordResponse.model_validate(record)
 
 
 @router.get("/statistics/summary", response_model=StatisticsSummary, summary="获取我的专注度统计摘要")
@@ -598,5 +575,245 @@ async def get_my_analysis_chart(
         statistics=statistics,
         suggestions=suggestions,
         trend_analysis=trend_analysis
+    )
+
+
+@router.get("/export", summary="导出专注度记录数据")
+async def export_records(
+    current_user: Annotated[User, Depends(get_current_student)],
+    db: AsyncSession = Depends(get_db),
+    record_type: Optional[str] = Query(None, description="记录类型筛选: image, video, realtime_video"),
+    start_date: Optional[datetime] = Query(None, description="开始日期"),
+    end_date: Optional[datetime] = Query(None, description="结束日期"),
+    export_format: str = Query("csv", description="导出格式: csv, excel, json")
+):
+    """
+    导出专注度记录数据
+    
+    - **权限要求**: 学生
+    - **功能说明**: 
+      - 导出当前学生的专注度记录数据
+      - 支持多种导出格式（CSV、Excel、JSON）
+      - 支持按类型、日期范围筛选
+      - 导出文件包含：记录ID、类型、分数、时长、创建时间等
+    - **流程**:
+      1. 根据筛选条件查询记录
+      2. 将数据转换为指定格式
+      3. 生成导出文件
+      4. 返回文件下载响应
+    - **返回**: 
+      - 文件下载响应（Content-Type根据格式设置）
+      - 文件名格式：focus_records_YYYYMMDD_HHMMSS.{format}
+    """
+    # TODO: 实现导出逻辑
+    # 1. 根据筛选条件查询记录
+    # 2. 根据export_format生成文件（CSV/Excel/JSON）
+    # 3. 使用FileResponse返回文件
+    # 4. 设置适当的Content-Type和文件名
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
+
+
+@router.get("/{record_id}", response_model=FocusRecordResponse, summary="获取专注度记录详情")
+async def get_record_detail(
+    record_id: int,
+    current_user: Annotated[User, Depends(get_current_student)],
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    获取指定专注度记录的详细信息
+    
+    - **权限要求**: 学生
+    - **权限验证**: 只能查看自己的记录
+    """
+    # 查询记录
+    result = await db.execute(
+        select(FocusRecord).where(
+            and_(
+                FocusRecord.record_id == record_id,
+                FocusRecord.uploader_id == current_user.user_id
+            )
+        )
+    )
+    record = result.scalar_one_or_none()
+    
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"记录不存在或无权访问 (record_id: {record_id})"
+        )
+    
+    return FocusRecordResponse.model_validate(record)
+
+
+@router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT, summary="删除专注度记录")
+async def delete_record(
+    record_id: int,
+    current_user: Annotated[User, Depends(get_current_student)],
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    删除指定的专注度记录
+    
+    - **权限要求**: 学生
+    - **权限验证**: 只能删除自己的记录
+    - **功能说明**: 
+      - 删除指定的专注度记录
+      - 同时删除关联的文件（视频、图片等）
+      - 如果记录不存在或无权访问，返回404或403错误
+    - **流程**:
+      1. 验证记录是否存在
+      2. 验证记录是否属于当前用户
+      3. 删除关联的文件（如果存在）
+      4. 删除数据库记录
+    - **返回**: 204 No Content（成功删除）
+    """
+    # TODO: 实现删除逻辑
+    # 1. 查询记录，验证存在性和权限
+    # 2. 删除关联文件（视频、图片、折线图等）
+    # 3. 删除数据库记录
+    # 4. 返回204状态码
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
+
+
+@router.delete("/batch", response_model=BatchDeleteResponse, summary="批量删除专注度记录")
+async def batch_delete_records(
+    batch_request: BatchDeleteRequest,
+    current_user: Annotated[User, Depends(get_current_student)],
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    批量删除专注度记录
+    
+    - **权限要求**: 学生
+    - **权限验证**: 只能删除自己的记录
+    - **功能说明**: 
+      - 批量删除多个专注度记录
+      - 同时删除关联的文件（视频、图片等）
+      - 返回删除成功和失败的统计信息
+    - **流程**:
+      1. 验证所有记录是否属于当前用户
+      2. 逐个删除记录和关联文件
+      3. 统计成功和失败的数量
+    - **返回**: 
+      - deleted_count: 成功删除的记录数
+      - failed_count: 删除失败的记录数
+      - failed_record_ids: 删除失败的记录ID列表
+      - message: 操作结果消息
+    """
+    # TODO: 实现批量删除逻辑
+    # 1. 验证所有record_ids是否属于当前用户
+    # 2. 逐个删除记录和关联文件
+    # 3. 统计成功和失败的数量
+    # 4. 返回统计结果
+    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
+
+
+@router.get("/{record_id}/download", summary="下载记录关联文件")
+async def download_record_file(
+    record_id: int,
+    current_user: Annotated[User, Depends(get_current_student)],
+    db: AsyncSession = Depends(get_db),
+    file_type: str = Query("video", description="文件类型: video(视频), chart(折线图), original(原始文件)")
+):
+    """
+    下载记录关联的文件
+    
+    - **权限要求**: 学生
+    - **权限验证**: 只能下载自己的记录文件
+    - **功能说明**: 
+      - 下载记录关联的文件（视频、折线图等）
+      - 支持下载处理后的视频、折线图、原始上传文件
+      - 文件类型：
+        - video: 处理后的视频文件（带分析结果）
+        - chart: 折线图图片（PNG格式）
+        - original: 原始上传的文件
+    - **流程**:
+      1. 验证记录是否存在和权限
+      2. 根据file_type确定要下载的文件路径
+      3. 验证文件是否存在
+      4. 返回文件下载响应
+    - **返回**: 
+      - 文件下载响应（FileResponse）
+      - 适当的Content-Type和文件名
+    - **注意**: 
+      - 如果文件不存在，返回404错误
+      - 如果记录类型不支持该文件类型，返回400错误
+    """
+    from fastapi.responses import FileResponse
+    
+    # 1. 查询记录，验证存在性和权限
+    result = await db.execute(
+        select(FocusRecord).where(
+            and_(
+                FocusRecord.record_id == record_id,
+                FocusRecord.uploader_id == current_user.user_id
+            )
+        )
+    )
+    record = result.scalar_one_or_none()
+    
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"记录不存在或无权访问 (record_id: {record_id})"
+        )
+    
+    # 2. 根据file_type确定文件路径
+    file_path = None
+    filename = None
+    media_type = None
+    
+    if file_type == "video":
+        # 处理后的视频文件
+        if not record.file_url:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="该记录没有关联的视频文件"
+            )
+        file_path = record.file_url
+        filename = os.path.basename(file_path)
+        media_type = "video/mp4"
+    
+    elif file_type == "chart":
+        # 折线图
+        if not record.analysis_data or "chart_image_path" not in record.analysis_data:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="该记录没有关联的折线图"
+            )
+        file_path = record.analysis_data["chart_image_path"]
+        if not file_path or not os.path.exists(file_path):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="折线图文件不存在"
+            )
+        filename = os.path.basename(file_path)
+        media_type = "image/png"
+    
+    elif file_type == "original":
+        # 原始文件（目前实时视频没有原始文件，只有处理后的）
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="实时视频记录没有原始文件，请使用video类型下载处理后的视频"
+        )
+    
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"不支持的文件类型: {file_type}。支持的类型: video, chart, original"
+        )
+    
+    # 3. 验证文件是否存在
+    if not os.path.exists(file_path):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"文件不存在: {file_path}"
+        )
+    
+    # 4. 返回文件下载响应
+    return FileResponse(
+        path=file_path,
+        filename=filename,
+        media_type=media_type
     )
 

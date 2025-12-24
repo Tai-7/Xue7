@@ -1,13 +1,14 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from typing import Optional
 import os
 
 # 导入路由
 from api.common.auth import router as auth_router
 from api.admin import approval_router as admin_approval_router, user_router as admin_user_router
 from api.teacher import approval_router as teacher_approval_router, class_router as teacher_class_router, record_router as teacher_record_router
-from api.student import record_router as student_record_router
+from api.student import record_router as student_record_router, websocket_video_analysis
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -52,6 +53,23 @@ app.include_router(teacher_record_router, prefix="/api/teacher")
 
 # 学生路由
 app.include_router(student_record_router, prefix="/api/student")
+
+# WebSocket路由
+@app.websocket("/ws/video")
+async def websocket_endpoint(websocket: WebSocket, token: Optional[str] = None):
+    """
+    WebSocket接口：接收前端视频流进行实时专注度分析
+    
+    连接方式: ws://host/ws/video?token=YOUR_JWT_TOKEN
+    
+    前端需要：
+    1. 通过WebSocket连接到 ws://host/ws/video?token=YOUR_JWT_TOKEN
+    2. 发送base64编码的图片帧（JSON格式）：{"type": "frame", "data": "base64_encoded_image"}
+    3. 可以发送 {"type": "stop"} 来主动停止分析
+    4. 接收分析结果：{"type": "analysis", "attention_score": 85.5, ...}
+    5. 连接关闭时接收最终结果：{"type": "completed", "record_id": 123, ...}
+    """
+    await websocket_video_analysis(websocket, token)
 
 # 原有的测试接口
 @app.get("/", summary="API根路径")

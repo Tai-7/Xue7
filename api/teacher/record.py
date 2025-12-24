@@ -43,8 +43,9 @@ async def _get_teacher_class_id(db: AsyncSession, teacher_id: int) -> Optional[i
             )
         )
     )
-    membership = membership_result.scalar_one_or_none()
-    return membership.class_id if membership else None
+    # scalar_one_or_none() 返回的是标量值（class_id本身），不是对象
+    class_id = membership_result.scalar_one_or_none()
+    return class_id
 
 
 async def _get_class_student_ids(db: AsyncSession, class_id: int) -> List[int]:
@@ -67,7 +68,8 @@ async def _get_class_student_ids(db: AsyncSession, class_id: int) -> List[int]:
             )
         )
     )
-    return [row[0] for row in result.all()]
+    # 使用 scalars().all() 直接获取标量值列表
+    return list(result.scalars().all())
 
 
 async def _verify_student_in_teacher_class(
