@@ -5,27 +5,24 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="bd597da0-65cc-4620-b5b3-15ee73d1f7d9" name="更改" comment="教师及学生端除查看专注度及上传相关接口外、其余代码开发">
+      <change afterPath="$PROJECT_DIR$/api/report_generate.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README_MEDIAPIPE_MODEL.md" beforeDir="false" afterPath="$PROJECT_DIR$/README_MEDIAPIPE_MODEL.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/Real-time Attention.zip" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention/.gitignore" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention/attention_score.py" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention/attention_score.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention/config.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention/face_landmarks.py" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention/face_landmarks.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention/visualization.py" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention/visualization.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/student/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/student/__init__.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/student/record.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/student/record.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/api/student/websocket.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/student/websocket.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/core/config.py" beforeDir="false" afterPath="$PROJECT_DIR$/core/config.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/docs/WEBSOCKET_API.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/WEBSOCKET_API.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/requirements.txt" beforeDir="false" afterPath="$PROJECT_DIR$/requirements.txt" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/core/redis_client.py" beforeDir="false" afterPath="$PROJECT_DIR$/core/redis_client.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/schemas/sticker.py" beforeDir="false" afterPath="$PROJECT_DIR$/schemas/sticker.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/scripts/create_tables.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/create_tables.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/scripts/download_mediapipe_model.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/download_mediapipe_model.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/scripts/init_test_data.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/init_test_data.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/services/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/services/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/services/video_processor.py" beforeDir="false" afterPath="$PROJECT_DIR$/services/video_processor.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -48,7 +45,7 @@
     </option>
   </component>
   <component name="Git.Settings">
-    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$/Real-time Attention" />
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
     <option name="ROOT_SYNC" value="DONT_SYNC" />
   </component>
   <component name="GitHubPullRequestSearchHistory">{
@@ -64,6 +61,7 @@
   }
 }</component>
   <component name="HighlightingSettingsPerFile">
+    <setting file="file://$PROJECT_DIR$/api/report_generate.py" root0="FORCE_HIGHLIGHTING" />
     <setting file="file://$PROJECT_DIR$/core/database.py" root0="FORCE_HIGHLIGHTING" />
   </component>
   <component name="ProjectColorInfo">{
@@ -88,8 +86,8 @@
     "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
     "RunOnceActivity.git.unshallow": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
-    "git-widget-placeholder": "master",
-    "last_opened_file_path": "E:/pycharm/Code/FastAPIProject/Real-time Attention",
+    "git-widget-placeholder": "12/22",
+    "last_opened_file_path": "E:/pycharm/Code/FastAPIProject/api",
     "node.js.detected.package.eslint": "true",
     "node.js.detected.package.tslint": "true",
     "node.js.selected.package.eslint": "(autodetect)",
@@ -106,6 +104,7 @@
 }]]></component>
   <component name="RecentsManager">
     <key name="CopyFile.RECENT_KEYS">
+      <recent name="E:\pycharm\Code\FastAPIProject\api" />
       <recent name="E:\pycharm\Code\FastAPIProject\Real-time Attention" />
     </key>
     <key name="MoveFile.RECENT_KEYS">
@@ -175,7 +174,7 @@
       <workItem from="1766553369261" duration="14035000" />
       <workItem from="1766634852896" duration="348000" />
       <workItem from="1766635361401" duration="9000" />
-      <workItem from="1766635822368" duration="18252000" />
+      <workItem from="1766635822368" duration="33759000" />
     </task>
     <task id="LOCAL-00001" summary="Test1">
       <option name="closed" value="true" />

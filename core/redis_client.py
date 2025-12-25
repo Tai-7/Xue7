@@ -208,3 +208,49 @@ def delete_sticker_params() -> bool:
         print(f"⚠️  删除 Redis 贴图参数失败: {str(e)}")
         return False
 
+
+def set_llm_analysis_enabled(enabled: bool) -> bool:
+    """
+    设置是否启用大模型分析
+    
+    Args:
+        enabled: 是否启用大模型分析
+    
+    Returns:
+        是否保存成功
+    """
+    client = get_redis_client()
+    if client is None:
+        return False
+    
+    try:
+        key = "llm:analysis_enabled"
+        value = "true" if enabled else "false"
+        client.set(key, value)
+        return True
+    except Exception as e:
+        print(f"⚠️  保存大模型分析开关到 Redis 失败: {str(e)}")
+        return False
+
+
+def get_llm_analysis_enabled() -> bool:
+    """
+    获取是否启用大模型分析（默认False）
+    
+    Returns:
+        是否启用大模型分析，如果 Redis 不可用则返回 False
+    """
+    client = get_redis_client()
+    if client is None:
+        return False
+    
+    try:
+        key = "llm:analysis_enabled"
+        value = client.get(key)
+        if value:
+            return value.lower() == "true"
+        return False  # 默认不启用
+    except Exception as e:
+        print(f"⚠️  从 Redis 读取大模型分析开关失败: {str(e)}")
+        return False
+

@@ -18,3 +18,4 @@ class StickerResponse(BaseModel):
     message: Optional[str] = None
 
 
+

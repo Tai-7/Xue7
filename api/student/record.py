@@ -27,6 +27,8 @@ from schemas.focus_record import (
     BatchDeleteResponse,
     ExportRequest
 )
+from schemas.llm_config import LLMAnalysisConfig, LLMAnalysisConfigResponse
+from core.redis_client import set_llm_analysis_enabled, get_llm_analysis_enabled
 from services.video_processor import VideoProcessor
 
 router = APIRouter(prefix="/records", tags=["学生-专注度记录"])
@@ -815,5 +817,58 @@ async def download_record_file(
         path=file_path,
         filename=filename,
         media_type=media_type
+    )
+
+
+@router.get(
+    "/llm-config",
+    response_model=LLMAnalysisConfigResponse,
+    summary="获取大模型分析配置"
+)
+async def get_llm_analysis_config(
+    current_user: Annotated[User, Depends(get_current_student)]
+):
+    """
+    获取大模型分析配置
+    
+    - **权限要求**: 学生
+    - **功能说明**: 获取当前是否启用大模型分析
+    - **返回**: 大模型分析配置（是否启用）
+    """
+    enabled = get_llm_analysis_enabled()
+    return LLMAnalysisConfigResponse(
+        enabled=enabled,
+        message="获取配置成功"
+    )
+
+
+@router.put(
+    "/llm-config",
+    response_model=LLMAnalysisConfigResponse,
+    summary="设置大模型分析配置"
+)
+async def update_llm_analysis_config(
+    config: LLMAnalysisConfig,
+    current_user: Annotated[User, Depends(get_current_student)]
+):
+    """
+    设置大模型分析配置
+    
+    - **权限要求**: 学生
+    - **功能说明**: 设置是否启用大模型分析（实时视频分析完成后会调用大模型API生成建议）
+    - **参数**:
+        - enabled: 是否启用大模型分析（默认False）
+    - **返回**: 更新后的配置
+    """
+    success = set_llm_analysis_enabled(config.enabled)
+    if not success:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="保存配置失败，请检查Redis连接"
+        )
+    
+    return LLMAnalysisConfigResponse(
+        enabled=config.enabled,
+        message=f"配置已更新：大模型分析{'已启用' if config.enabled else '已禁用'}"
     )
 

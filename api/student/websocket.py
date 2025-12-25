@@ -6,6 +6,8 @@ import uuid
 import base64
 import time
 import asyncio
+import csv
+import tempfile
 from typing import Optional
 from datetime import datetime
 from decimal import Decimal
@@ -18,10 +20,12 @@ import numpy as np
 from jose import JWTError, jwt
 from core.config import settings
 from core.database import get_db
+from core.redis_client import get_llm_analysis_enabled
 from models.user import User
 from models.focus_record import FocusRecord
 from schemas.focus_record import FocusRecordResponse
 from services.video_processor import VideoProcessor
+from api.report_generate import report_generate
 
 
 async def websocket_video_analysis(
@@ -448,6 +452,132 @@ async def websocket_video_analysis(
         
         analysis_data['suggestions'] = suggestions
         
+        # 检查是否启用大模型分析
+        llm_analysis_enabled = get_llm_analysis_enabled()
+        llm_suggestions = None
+        
+        print(f"🔍 大模型分析检查: enabled={llm_analysis_enabled}, attention_scores_list长度={len(attention_scores_list)}")
+        
+        if llm_analysis_enabled and len(attention_scores_list) > 0:
+            print(f"✅ 开始执行大模型分析，准备创建CSV文件...")
+            try:
+                # 创建临时CSV文件
+                temp_csv_path = None
+                with tempfile.NamedTemporaryFile(mode='w', suffix='.csv', delete=False, encoding='utf-8') as tmp_file:
+                    temp_csv_path = tmp_file.name
+                    
+                    # 写入CSV文件
+                    writer = csv.writer(tmp_file)
+                    # 写入表头
+                    writer.writerow([
+                        "Timestamp (ms)",
+                        "Left Eye Center X",
+                        "Left Eye Center Y",
+                        "Right Eye Center X",
+                        "Right Eye Center Y",
+                        "Left Iris Relative Pos Dx",
+                        "Left Iris Relative Pos Dy",
+                        "Right Iris Relative Pos Dy",
+                        "Right Iris Relative Pos Dx",
+                        "Total Blink Count",
+                        "Pitch",
+                        "Yaw",
+                        "Roll",
+                        "Attention Score"
+                    ])
+                    
+                    # 写入数据（使用data_logger中的数据，如果没有则使用attention_scores创建简化数据）
+                    csv_data = processor.data_logger.csv_data if hasattr(processor.data_logger, 'csv_data') and processor.data_logger.csv_data else []
+                    
+                    if csv_data:
+                        # 使用data_logger保存的完整数据
+                        for row in csv_data:
+                            writer.writerow(row)
+                    else:
+                        # 如果没有完整数据，创建基于attention_scores的简化数据
+                        start_timestamp = int(start_time * 1000)
+                        for idx, score in enumerate(attention_scores_list):
+                            timestamp = start_timestamp + int((idx + skip_frames) * (1000 / actual_fps))
+                            # 创建简化数据行（缺少眼球坐标等，但包含注意力分数）
+                            writer.writerow([
+                                timestamp,  # Timestamp (ms)
+                                0,  # Left Eye Center X (无数据)
+                                0,  # Left Eye Center Y (无数据)
+                                0,  # Right Eye Center X (无数据)
+                                0,  # Right Eye Center Y (无数据)
+                                0,  # Left Iris Relative Pos Dx (无数据)
+                                0,  # Left Iris Relative Pos Dy (无数据)
+                                0,  # Right Iris Relative Pos Dy (无数据)
+                                0,  # Right Iris Relative Pos Dx (无数据)
+                                0,  # Total Blink Count (无数据)
+                                0,  # Pitch (无数据)
+                                0,  # Yaw (无数据)
+                                0,  # Roll (无数据)
+                                score  # Attention Score
+                            ])
+                
+                # 调用大模型API
+                if temp_csv_path and os.path.exists(temp_csv_path):
+                    csv_size = os.path.getsize(temp_csv_path)
+                    print(f"✅ CSV文件已创建: {temp_csv_path}, 大小: {csv_size} 字节")
+                    try:
+                        user_id_str = str(current_user.user_id)
+                        print(f"📤 开始调用大模型API，用户ID: {user_id_str}, CSV路径: {temp_csv_path}")
+                        
+                        # 先验证CSV文件内容
+                        with open(temp_csv_path, 'r', encoding='utf-8') as f:
+                            csv_content = f.read()
+                            print(f"📄 CSV文件内容预览（前500字符）: {csv_content[:500]}")
+                            print(f"📊 CSV文件总行数: {len(csv_content.splitlines())}")
+                        
+                        llm_result = report_generate(
+                            csv_file_path=temp_csv_path,
+                            user=user_id_str,
+                            response_mode="streaming"
+                        )
+                        
+                        print(f"📥 大模型API返回结果: {type(llm_result)}, 长度: {len(str(llm_result)) if llm_result else 0}")
+                        if llm_result:
+                            print(f"📝 大模型API返回内容预览（前200字符）: {str(llm_result)[:200]}")
+                        
+                        if llm_result:
+                            llm_suggestions = llm_result
+                            # 将大模型建议添加到analysis_data
+                            if 'llm_analysis' not in analysis_data:
+                                analysis_data['llm_analysis'] = {}
+                            analysis_data['llm_analysis']['suggestions'] = llm_result
+                            # 同时添加到suggestions列表
+                            if isinstance(llm_result, str):
+                                suggestions.append(f"【AI分析】{llm_result}")
+                            elif isinstance(llm_result, dict):
+                                suggestions.append(f"【AI分析】{str(llm_result)}")
+                            print(f"✅ 大模型分析结果已添加到analysis_data")
+                        else:
+                            print(f"⚠️  大模型API返回结果为空")
+                    except Exception as e:
+                        print(f"❌ 调用大模型API失败: {str(e)}")
+                        import traceback
+                        traceback.print_exc()
+                    finally:
+                        # 删除临时CSV文件
+                        try:
+                            if temp_csv_path and os.path.exists(temp_csv_path):
+                                os.remove(temp_csv_path)
+                                print(f"🗑️  临时CSV文件已删除: {temp_csv_path}")
+                        except Exception as e:
+                            print(f"⚠️  删除临时CSV文件失败: {str(e)}")
+                else:
+                    print(f"❌ CSV文件不存在或创建失败: {temp_csv_path}")
+            except Exception as e:
+                print(f"❌ 生成CSV文件失败: {str(e)}")
+                import traceback
+                traceback.print_exc()
+        else:
+            if not llm_analysis_enabled:
+                print(f"ℹ️  大模型分析未启用（Redis配置: {llm_analysis_enabled}）")
+            if len(attention_scores_list) == 0:
+                print(f"ℹ️  注意力分数列表为空，跳过大模型分析")
+        
         # 保存到数据库
         try:
             file_url = output_video_path  # 暂时使用本地路径
@@ -501,8 +631,23 @@ async def websocket_video_analysis(
                     "video_download_url": video_download_url,  # 可访问的视频下载URL
                     "chart_image_path": chart_image_path,  # 本地路径
                     "chart_download_url": chart_download_url,  # 可访问的折线图下载URL
+                    "analysis_data": analysis_data,  # 包含大模型分析结果
+                    "suggestions": suggestions,  # 包含所有建议（包括大模型建议）
                     "message": "分析完成，结果已保存"
                 }
+                # 如果有大模型分析结果，单独提取出来方便前端使用
+                if llm_suggestions:
+                    result_data["llm_analysis"] = {
+                        "enabled": True,
+                        "suggestions": llm_suggestions
+                    }
+                else:
+                    result_data["llm_analysis"] = {
+                        "enabled": llm_analysis_enabled,
+                        "suggestions": None
+                    }
+                
+                print(f"📤 发送最终结果给前端，包含大模型分析: {llm_suggestions is not None}")
                 await websocket.send_json(result_data)
             except Exception as e:
                 # 即使发送失败，也不影响数据保存
