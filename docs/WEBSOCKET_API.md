@@ -54,7 +54,34 @@ ws://your-host/ws/video?token=YOUR_JWT_TOKEN
 }
 ```
 
-#### 2. 分析结果（每30帧发送一次）
+#### 2. 处理后的视频帧（实时发送，每帧都返回）
+```json
+{
+  "type": "processed_frame",
+  "data": "base64_encoded_processed_image",
+  "frame_count": 150,
+  "current_time": 5.0,
+  "attention_score": 85.5,
+  "blink_count": 12,
+  "head_pose": {
+    "pitch": 2.3,
+    "yaw": -1.5,
+    "roll": 0.8
+  }
+}
+```
+
+- `type`: 固定为 `"processed_frame"`
+- `data`: base64编码的处理后视频帧（JPEG格式，包含专注度标注信息）
+- `frame_count`: 当前帧序号
+- `current_time`: 当前时间（秒）
+- `attention_score`: 当前专注度分数（可选）
+- `blink_count`: 眨眼计数（可选）
+- `head_pose`: 头部姿态数据（可选，包含pitch、yaw、roll）
+
+**注意**: 每帧都会返回处理后的视频帧，前端可以直接显示这个base64图片来展示实时分析结果。
+
+#### 3. 详细分析结果（每30帧发送一次，作为补充信息）
 ```json
 {
   "type": "analysis",
@@ -64,7 +91,7 @@ ws://your-host/ws/video?token=YOUR_JWT_TOKEN
 }
 ```
 
-#### 3. 分析完成（连接关闭时）
+#### 4. 分析完成（连接关闭时）
 ```json
 {
   "type": "completed",
@@ -77,7 +104,7 @@ ws://your-host/ws/video?token=YOUR_JWT_TOKEN
 }
 ```
 
-#### 4. 错误消息
+#### 5. 错误消息
 ```json
 {
   "type": "error",
@@ -105,9 +132,33 @@ ws.onmessage = (event) => {
     case 'connected':
       console.log('连接成功:', data.message);
       break;
+    case 'processed_frame':
+      // 实时接收处理后的视频帧
+      const processedImage = new Image();
+      processedImage.src = 'data:image/jpeg;base64,' + data.data;
+      
+      // 显示处理后的视频帧（例如在canvas上）
+      const canvas = document.getElementById('processedCanvas');
+      const ctx = canvas.getContext('2d');
+      processedImage.onload = () => {
+        canvas.width = processedImage.width;
+        canvas.height = processedImage.height;
+        ctx.drawImage(processedImage, 0, 0);
+      };
+      
+      // 更新专注度分数显示
+      if (data.attention_score !== undefined) {
+        updateAttentionScore(data.attention_score);
+      }
+      
+      // 更新其他信息（眨眼次数、头部姿态等）
+      if (data.blink_count !== undefined) {
+        updateBlinkCount(data.blink_count);
+      }
+      break;
     case 'analysis':
-      console.log('当前专注度分数:', data.attention_score);
-      // 更新UI显示分数
+      console.log('详细分析结果:', data.attention_score);
+      // 更新UI显示分数（作为补充信息）
       updateAttentionScore(data.attention_score);
       break;
     case 'completed':
@@ -179,11 +230,20 @@ ws.onerror = (error) => {
 
 1. **Token有效期**: 确保JWT Token未过期，否则连接会被拒绝
 2. **帧率控制**: 建议前端控制发送频率，建议30fps（每33ms一帧）
-3. **图片质量**: 建议使用JPEG格式，质量设置为0.7-0.9，平衡质量和传输速度
-4. **连接管理**: 
+3. **图片质量**: 
+   - 前端发送：建议使用JPEG格式，质量设置为0.7-0.9，平衡质量和传输速度
+   - 后端返回：处理后的视频帧使用JPEG格式，质量85，已优化压缩
+4. **实时视频流**: 
+   - 后端会实时返回处理后的视频帧（每帧都返回）
+   - 前端可以直接显示返回的base64图片来展示实时分析结果
+   - 处理后的视频帧包含专注度分数、眨眼计数、头部姿态等标注信息
+5. **连接管理**: 
    - 前端关闭连接时，后端会自动保存分析结果
    - 可以发送 `{"type": "stop"}` 主动停止分析
-5. **错误处理**: 建议实现重连机制，处理网络中断等情况
+6. **错误处理**: 建议实现重连机制，处理网络中断等情况
+7. **性能优化**: 
+   - 后端使用JPEG压缩（质量85）减少传输数据量
+   - 建议前端控制发送帧率，避免网络拥塞
 
 ## 已废弃的接口
 
@@ -193,10 +253,11 @@ ws.onerror = (error) => {
 
 - ✅ 接收前端摄像头采集的视频流
 - ✅ 实时处理每一帧，计算专注度分数
+- ✅ **实时返回处理后的视频帧**（包含专注度标注信息）
 - ✅ 保存处理后的视频到指定路径
 - ✅ 生成折线图（PNG格式）
 - ✅ 连接关闭时自动保存分析结果到数据库
-- ✅ 支持实时返回分析结果（每30帧）
+- ✅ 支持实时返回分析结果（每帧返回处理后的视频帧，每30帧返回详细分析数据）
 - ✅ 支持主动停止分析
 
 ## 返回的数据结构
@@ -209,4 +270,5 @@ ws.onerror = (error) => {
 - `duration_seconds`: 录制时长（秒）
 - `file_url`: 处理后的视频文件路径
 - `analysis_data`: 详细分析数据（包含折线图路径、建议等）
+
 

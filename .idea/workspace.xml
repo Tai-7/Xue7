@@ -7,23 +7,17 @@
     <list default="true" id="bd597da0-65cc-4620-b5b3-15ee73d1f7d9" name="更改" comment="教师及学生端除查看专注度及上传相关接口外、其余代码开发">
       <change beforePath="$PROJECT_DIR$/.gitignore" beforeDir="false" afterPath="$PROJECT_DIR$/.gitignore" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/README_MEDIAPIPE_MODEL.md" beforeDir="false" afterPath="$PROJECT_DIR$/README_MEDIAPIPE_MODEL.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/Real-time Attention/.gitignore" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/Real-time Attention/face_landmarks.py" beforeDir="false" afterPath="$PROJECT_DIR$/Real-time Attention/face_landmarks.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/common/auth.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/common/auth.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/deps.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/deps.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/student/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/student/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/student/record.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/student/record.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/api/teacher/record.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/teacher/record.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/main.py" beforeDir="false" afterPath="$PROJECT_DIR$/main.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/schemas/focus_record.py" beforeDir="false" afterPath="$PROJECT_DIR$/schemas/focus_record.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/README_TEST_REALTIME.md" beforeDir="false" />
+      <change beforePath="$PROJECT_DIR$/api/student/websocket.py" beforeDir="false" afterPath="$PROJECT_DIR$/api/student/websocket.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/docs/WEBSOCKET_API.md" beforeDir="false" afterPath="$PROJECT_DIR$/docs/WEBSOCKET_API.md" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/scripts/create_tables.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/create_tables.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/scripts/download_mediapipe_model.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/download_mediapipe_model.py" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/scripts/init_test_data.py" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/init_test_data.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/scripts/test_realtime_video.py" beforeDir="false" />
       <change beforePath="$PROJECT_DIR$/services/__init__.py" beforeDir="false" afterPath="$PROJECT_DIR$/services/__init__.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/test_main.http" beforeDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -170,7 +164,10 @@
       <workItem from="1766508265473" duration="138000" />
       <workItem from="1766509345246" duration="436000" />
       <workItem from="1766546684168" duration="3425000" />
-      <workItem from="1766553369261" duration="10444000" />
+      <workItem from="1766553369261" duration="14035000" />
+      <workItem from="1766634852896" duration="348000" />
+      <workItem from="1766635361401" duration="9000" />
+      <workItem from="1766635822368" duration="2864000" />
     </task>
     <task id="LOCAL-00001" summary="Test1">
       <option name="closed" value="true" />
@@ -221,7 +218,7 @@
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/FastAPIProject$init_admin.coverage" NAME="init_admin 覆盖结果" MODIFIED="1766068523778" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/scripts" />
-    <SUITE FILE_PATH="coverage/FastAPIProject$FastAPIProject.coverage" NAME="FastAPIProject 覆盖结果" MODIFIED="1766547134288" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="" />
+    <SUITE FILE_PATH="coverage/FastAPIProject$FastAPIProject.coverage" NAME="FastAPIProject 覆盖结果" MODIFIED="1766634989719" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="" />
     <SUITE FILE_PATH="coverage/FastAPIProject$video_processor.coverage" NAME="video_processor 覆盖结果" MODIFIED="1766414350022" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$/services" />
     <SUITE FILE_PATH="coverage/FastAPIProject$main.coverage" NAME="main 覆盖结果" MODIFIED="1766415093121" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
   </component>

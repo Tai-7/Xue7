@@ -233,17 +233,45 @@ async def websocket_video_analysis(
                             if out is not None:
                                 out.write(processed_frame)
                             
-                            # 可选：将处理后的帧编码为base64发送回前端（用于前端显示）
-                            # 如果前端需要显示处理后的画面，可以取消下面的注释
-                            # _, buffer = cv.imencode('.jpg', processed_frame)
-                            # processed_base64 = base64.b64encode(buffer).decode('utf-8')
-                            # await websocket.send_json({
-                            #     "type": "processed_frame",
-                            #     "data": processed_base64,
-                            #     "attention_score": data_dict.get('attention_score') if data_dict else None
-                            # })
+                            # 实时发送处理后的视频帧到前端
+                            # 将处理后的帧编码为JPEG格式（质量0.85，平衡质量和文件大小）
+                            encode_params = [cv.IMWRITE_JPEG_QUALITY, 85]
+                            success, buffer = cv.imencode('.jpg', processed_frame, encode_params)
                             
-                            # 定期发送分析结果（每30帧发送一次，减少网络负载）
+                            if success:
+                                # 编码为base64
+                                processed_base64 = base64.b64encode(buffer).decode('utf-8')
+                                
+                                # 构建返回消息，包含处理后的视频帧和分析结果
+                                response_data = {
+                                    "type": "processed_frame",
+                                    "data": processed_base64,  # base64编码的处理后视频帧
+                                    "frame_count": frame_count,
+                                    "current_time": current_time
+                                }
+                                
+                                # 如果有分析数据，一并发送
+                                if data_dict:
+                                    attention_score = data_dict.get('attention_score')
+                                    if attention_score is not None:
+                                        response_data["attention_score"] = float(attention_score)
+                                    
+                                    blink_count = data_dict.get('blink_count')
+                                    if blink_count is not None:
+                                        response_data["blink_count"] = int(blink_count)
+                                    
+                                    head_pose = data_dict.get('head_pose_data')
+                                    if head_pose:
+                                        response_data["head_pose"] = {
+                                            "pitch": float(head_pose[0]) if len(head_pose) > 0 else None,
+                                            "yaw": float(head_pose[1]) if len(head_pose) > 1 else None,
+                                            "roll": float(head_pose[2]) if len(head_pose) > 2 else None
+                                        }
+                                
+                                # 发送处理后的视频帧和分析结果
+                                await websocket.send_json(response_data)
+                            
+                            # 定期发送详细分析结果（每30帧发送一次，作为补充信息）
                             if frame_count % 30 == 0 and data_dict:
                                 await websocket.send_json({
                                     "type": "analysis",
