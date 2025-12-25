@@ -22,3 +22,7 @@ mediapipe>=0.10.0
 opencv-python>=4.8.0
 numpy>=1.24.0
 matplotlib>=3.7.0  # 用于生成折线图
+
+# 新增依赖
+pandas>=2.0.0  # 数据处理库
+openpyxl>=3.0.0  # Excel文件处理
