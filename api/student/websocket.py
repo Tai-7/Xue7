@@ -114,13 +114,17 @@ async def websocket_video_analysis(
     
     # 视频写入器（初始化为None，在收到第一帧时初始化）
     out = None
-    fps = 30  # 默认FPS
+    fps = 30.0  # 默认FPS（初始值，后续会根据实际帧率重新编码）
     width = 640  # 默认宽度
     height = 480  # 默认高度
     
     # 统计数据
     frame_count = 0
     skip_frames = int(2.0 * fps)  # 跳过前2秒的100分数据
+    first_frame_time = None  # 第一帧的时间戳
+    
+    # 保存所有处理后的帧，用于最后用正确的FPS重新编码
+    processed_frames_list = []  # 存储所有处理后的帧
     attention_scores_list = []
     start_time = time.time()
     calibration_frames = []
@@ -170,8 +174,22 @@ async def websocket_video_analysis(
                             # 获取帧尺寸（第一帧时初始化视频写入器）
                             if out is None:
                                 height, width = frame.shape[:2]
-                                fourcc = cv.VideoWriter_fourcc(*'mp4v')
+                                first_frame_time = time.time()  # 记录第一帧时间
+                                
+                                # 使用 H.264 编码器，提供更好的质量和压缩比
+                                # 尝试使用 'avc1' (H.264)，如果失败则使用 'mp4v'
+                                try:
+                                    fourcc = cv.VideoWriter_fourcc(*'avc1')  # H.264 编码器
+                                except:
+                                    fourcc = cv.VideoWriter_fourcc(*'H264')  # 备用 H.264
+                                # 创建视频写入器，使用高质量设置
+                                # 初始使用30fps，后续会根据实际帧率动态调整
                                 out = cv.VideoWriter(output_video_path, fourcc, fps, (width, height))
+                                if not out.isOpened():
+                                    # 如果 H.264 不可用，回退到 mp4v
+                                    # print("⚠️  H.264 编码器不可用，使用 mp4v")
+                                    fourcc = cv.VideoWriter_fourcc(*'mp4v')
+                                    out = cv.VideoWriter(output_video_path, fourcc, fps, (width, height))
                                 
                                 # 重置所有模块
                                 processor.head_pose_estimator = processor.head_pose_estimator.__class__(moving_average_window=10)
@@ -219,23 +237,22 @@ async def websocket_video_analysis(
                                             realtime_scores.pop(0)
                                             realtime_times.pop(0)
                                 
-                                # 绘制屏幕数据（显示分数和参数）
-                                processor.visualizer.draw_on_screen_data(
-                                    processed_frame,
-                                    data_dict.get('blink_count', 0),
-                                    data_dict.get('head_pose_data'),
-                                    is_recording=True,
-                                    attention_score=data_dict.get('attention_score'),
-                                    attention_scores=data_dict.get('attention_scores')
-                                )
+                                # 注意：processed_frame 已经包含了美颜和所有可视化内容
+                                # process_frame 方法内部已经完成了：
+                                # 1. 使用原始帧进行特征分析
+                                # 2. 应用美颜到显示帧
+                                # 3. 在显示帧上绘制所有可视化内容
                             
-                            # 写入输出视频
+                            # 保存处理后的帧到列表（用于最后用正确的FPS重新编码）
+                            processed_frames_list.append(processed_frame.copy())
+                            
+                            # 写入输出视频（临时，最后会用正确的FPS重新编码）
                             if out is not None:
                                 out.write(processed_frame)
                             
                             # 实时发送处理后的视频帧到前端
-                            # 将处理后的帧编码为JPEG格式（质量0.85，平衡质量和文件大小）
-                            encode_params = [cv.IMWRITE_JPEG_QUALITY, 85]
+                            # 将处理后的帧编码为JPEG格式（质量95，提高清晰度）
+                            encode_params = [cv.IMWRITE_JPEG_QUALITY, 100]
                             success, buffer = cv.imencode('.jpg', processed_frame, encode_params)
                             
                             if success:
@@ -339,6 +356,56 @@ async def websocket_video_analysis(
         # 计算实际录制时长
         actual_duration = time.time() - start_time
         
+        # 计算实际FPS（基于实际接收的帧数和实际经过的时间）
+        if frame_count > 0 and actual_duration > 0:
+            actual_fps = frame_count / actual_duration
+            # print(f"📊 实际统计: 总帧数={frame_count}, 实际时长={actual_duration:.2f}秒, 实际FPS={actual_fps:.2f}")
+        else:
+            actual_fps = fps  # 如果没有帧，使用默认FPS
+        
+        # 如果实际FPS与初始FPS差异较大（超过10%），用正确的FPS重新编码视频
+        if len(processed_frames_list) > 0 and abs(actual_fps - fps) / fps > 0.1:
+            # print(f"🔄 检测到FPS不匹配（初始={fps:.2f}, 实际={actual_fps:.2f}），重新编码视频...")
+            try:
+                # 重新创建视频文件，使用正确的FPS
+                if width > 0 and height > 0:
+                    # 尝试使用 H.264 编码器
+                    codec_options = ['avc1', 'H264', 'X264', 'mp4v']
+                    new_out = None
+                    for codec in codec_options:
+                        try:
+                            fourcc = cv.VideoWriter_fourcc(*codec)
+                            new_out = cv.VideoWriter(output_video_path, fourcc, actual_fps, (width, height))
+                            if new_out.isOpened():
+                                break
+                            else:
+                                if new_out:
+                                    new_out.release()
+                                new_out = None
+                        except:
+                            new_out = None
+                            continue
+                    
+                    # 如果所有编码器都失败，使用默认的 mp4v
+                    if new_out is None or not new_out.isOpened():
+                        fourcc = cv.VideoWriter_fourcc(*'mp4v')
+                        new_out = cv.VideoWriter(output_video_path, fourcc, actual_fps, (width, height))
+                    
+                    if new_out and new_out.isOpened():
+                        # 写入所有帧
+                        for frame in processed_frames_list:
+                            new_out.write(frame)
+                        new_out.release()
+                        # print(f"✅ 视频已用正确的FPS ({actual_fps:.2f}) 重新编码")
+                    # else:
+                    #     print("⚠️  无法创建新的视频写入器，使用原始视频")
+                # else:
+                #     print("⚠️  视频尺寸无效，无法重新编码")
+            except Exception as e:
+                # print(f"⚠️  重新编码视频失败: {str(e)}")
+                import traceback
+                traceback.print_exc()
+        
         # 计算统计信息
         if attention_scores_list:
             avg_score = float(np.mean(attention_scores_list))
@@ -362,7 +429,7 @@ async def websocket_video_analysis(
             'total_frames': frame_count,
             'processed_frames': len(attention_scores_list),
             'skipped_frames': skip_frames,
-            'fps': fps,
+            'fps': actual_fps,  # 使用实际计算的FPS
             'scores_distribution': {
                 'count': len(attention_scores_list),
                 'scores': attention_scores_list[:100] if len(attention_scores_list) > 100 else attention_scores_list

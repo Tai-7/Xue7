@@ -8,7 +8,7 @@ import os
 from api.common.auth import router as auth_router
 from api.admin import approval_router as admin_approval_router, user_router as admin_user_router
 from api.teacher import approval_router as teacher_approval_router, class_router as teacher_class_router, record_router as teacher_record_router
-from api.student import record_router as student_record_router, websocket_video_analysis
+from api.student import record_router as student_record_router, beautify_router as student_beautify_router, websocket_video_analysis
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -53,6 +53,7 @@ app.include_router(teacher_record_router, prefix="/api/teacher")
 
 # 学生路由
 app.include_router(student_record_router, prefix="/api/student")
+app.include_router(student_beautify_router, prefix="/api/student")
 
 # WebSocket路由
 @app.websocket("/ws/video")
@@ -96,7 +97,8 @@ async def root():
                 "records": "/api/teacher/records"
             },
             "student": {
-                "records": "/api/student/records"
+                "records": "/api/student/records",
+                "beautify": "/api/student/beautify"
             }
         }
     }

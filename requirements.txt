@@ -9,6 +9,7 @@ pydantic>=2.0.0
 pydantic-settings>=2.0.0
 python-multipart>=0.0.21
 requests>=2.31.0  # HTTP客户端库，用于测试脚本
+redis>=5.0.0  # Redis客户端，用于美颜参数热更新
 
 # 算法依赖
 # 注意：mediapipe 0.9.x 已从 PyPI 删除，需要使用以下方法之一安装：

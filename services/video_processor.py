@@ -365,51 +365,59 @@ class VideoProcessor:
         """
         处理单帧图像
         
+        数据流拆分：
+        - frame_raw: 原始帧，用于所有特征分析（人脸关键点、眨眼、头姿、注意力等）
+        - frame_show: 显示帧，用于美颜处理和可视化绘制
+        
         Args:
             frame: 输入帧（BGR格式）
             enable_blink: 是否启用眨眼检测
             auto_calibrate: 是否自动校准（视频处理时设为False，手动校准）
         
         Returns:
-            processed_frame: 处理后的帧
+            processed_frame: 处理后的显示帧（包含美颜和可视化）
             data_dict: 包含处理数据的字典，如果没有检测到面部则返回None
         """
-        # 转换为RGB格式
-        rgb_frame = cv.cvtColor(frame, cv.COLOR_BGR2RGB)
-        img_h, img_w = frame.shape[:2]
+        # ===== 数据流拆分：保存原始帧用于分析 =====
+        frame_raw = frame.copy()  # 原始帧，用于所有分析算法
         
-        # 处理面部特征点
+        # 转换为RGB格式（用于MediaPipe处理）
+        rgb_frame = cv.cvtColor(frame_raw, cv.COLOR_BGR2RGB)
+        img_h, img_w = frame_raw.shape[:2]
+        
+        # ===== 使用原始帧进行所有特征分析 =====
+        # 处理面部特征点（使用原始帧）
         results = self.face_processor.process_frame(rgb_frame)
         
         if results.multi_face_landmarks:
             landmarks = results.multi_face_landmarks[0]
             
-            # 提取2D和3D特征点
+            # 提取2D和3D特征点（基于原始帧）
             mesh_points = self.face_processor.extract_2d_landmarks(landmarks, img_w, img_h)
             mesh_points_3D = self.face_processor.extract_3d_landmarks(landmarks)
             
-            # 获取眼睛中心
+            # 获取眼睛中心（基于原始帧）
             center_left, center_right, l_radius, r_radius = self.face_processor.get_eye_centers(mesh_points)
             l_cx, l_cy = center_left
             r_cx, r_cy = center_right
             
-            # 计算虹膜相对位置
+            # 计算虹膜相对位置（基于原始帧）
             l_dx, l_dy, r_dx, r_dy = self.eye_tracker.calculate_relative_positions(
                 mesh_points, center_left, center_right
             )
             
-            # 检测眨眼（仅在启用时）
+            # 检测眨眼（基于原始帧）
             blink_count = 0
             if enable_blink:
                 self.blink_detector.detect_blink(mesh_points_3D)
                 blink_count = self.blink_detector.get_blink_count()
             
-            # 头部姿态估计
+            # 头部姿态估计（基于原始帧）
             head_pose_data = None
             face_direction = None
             raw_angles = None
             
-            # 使用主要方法估计头部姿态
+            # 使用主要方法估计头部姿态（基于原始帧）
             pitch, yaw, roll = self.head_pose_estimator.estimate_head_pose(
                 mesh_points, (img_h, img_w)
             )
@@ -428,25 +436,55 @@ class VideoProcessor:
             # 使用当前角度判断面部朝向
             face_direction = self.head_pose_estimator.get_face_direction(pitch, yaw, roll)
             
-            # 计算注意力分数
+            # 计算注意力分数（基于原始帧的分析结果）
             attention_scores = self.attention_calculator.calculate_attention_score(
                 head_pose_data, blink_count, l_dx, l_dy, r_dx, r_dy
             )
             attention_score = attention_scores['total_score']
             
-            # 可视化
-            self.visualizer.draw_all_landmarks(frame, mesh_points)
-            self.visualizer.draw_eye_features(
-                frame, mesh_points, center_left, center_right, l_radius, r_radius
-            )
+            # ===== 创建显示帧并应用美颜 =====
+            frame_show = frame_raw.copy()  # 显示帧，从原始帧复制
             
-            # 绘制头部朝向文字
+            # 应用美颜滤镜（只作用在显示帧上）
+            # 使用 try-except 确保美颜处理失败不影响分析结果
+            try:
+                frame_show = self.visualizer.apply_beauty_filter(frame_show)
+            except Exception as e:
+                # 美颜处理失败，使用原始显示帧，不影响分析结果
+                # 可以在这里记录日志，但不抛出异常
+                pass
+            
+            # ===== 在显示帧上绘制可视化内容 =====
+            # 注意：已取消人脸绿色点和眼睛紫色圆圈的可视化
+            # self.visualizer.draw_all_landmarks(frame_show, mesh_points)  # 已禁用：人脸绿色点
+            # self.visualizer.draw_eye_features(  # 已禁用：眼睛紫色圆圈
+            #     frame_show, mesh_points, center_left, center_right, l_radius, r_radius
+            # )
+            
+            # 应用贴图（替换原来的紫色眼球圆圈）
+            try:
+                frame_show = self.visualizer.apply_stickers(
+                    frame_show,
+                    mesh_points,
+                    center_left,
+                    center_right,
+                    l_radius,
+                    r_radius
+                )
+            except Exception as e:
+                # 贴图处理失败，使用原始显示帧，不影响分析结果
+                # 打印错误信息以便调试
+                print(f"⚠️  贴图应用失败: {str(e)}")
+                import traceback
+                traceback.print_exc()
+            
+            # 绘制头部朝向文字（在美颜后的显示帧上）
             if face_direction:
-                self.visualizer.draw_head_pose_direction(frame, face_direction, img_w)
+                self.visualizer.draw_head_pose_direction(frame_show, face_direction, img_w)
             
-            # 绘制屏幕数据
+            # 绘制屏幕数据（在美颜后的显示帧上）
             self.visualizer.draw_on_screen_data(
-                frame, blink_count, head_pose_data, is_recording=True,
+                frame_show, blink_count, head_pose_data, is_recording=True,
                 attention_score=attention_score, attention_scores=attention_scores
             )
             
@@ -463,9 +501,17 @@ class VideoProcessor:
                 'raw_angles': raw_angles
             }
             
-            return frame, data_dict
+            # 返回美颜和可视化后的显示帧
+            return frame_show, data_dict
         
-        return frame, None
+        # 如果没有检测到面部，仍然应用美颜到显示帧
+        frame_show = frame_raw.copy()
+        try:
+            frame_show = self.visualizer.apply_beauty_filter(frame_show)
+        except Exception:
+            # 美颜处理失败，使用原始显示帧
+            pass
+        return frame_show, None
     
     def process_video(
         self, 
@@ -735,15 +781,11 @@ class VideoProcessor:
                                 realtime_scores.pop(0)
                                 realtime_times.pop(0)
                     
-                    # 绘制屏幕数据（显示分数和参数）
-                    self.visualizer.draw_on_screen_data(
-                        processed_frame,
-                        data_dict.get('blink_count', 0),
-                        data_dict.get('head_pose_data'),
-                        is_recording=True,
-                        attention_score=data_dict.get('attention_score'),
-                        attention_scores=data_dict.get('attention_scores')
-                    )
+                    # 注意：processed_frame 已经包含了美颜和所有可视化内容
+                    # process_frame 方法内部已经完成了：
+                    # 1. 使用原始帧进行特征分析
+                    # 2. 应用美颜到显示帧
+                    # 3. 在显示帧上绘制所有可视化内容
                 
                 # 写入输出视频
                 out.write(processed_frame)

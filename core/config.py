@@ -62,6 +62,12 @@ class Settings(BaseSettings):
     ALLOWED_IMAGE_TYPES: List[str] = ["image/jpeg", "image/png", "image/gif"]
     ALLOWED_VIDEO_TYPES: List[str] = ["video/mp4", "video/avi", "video/mov", "video/quicktime"]
 
+    # ====== Redis 配置（用于美颜参数热更新） ======
+    REDIS_HOST: str = os.getenv("REDIS_HOST", "localhost")
+    REDIS_PORT: int = int(os.getenv("REDIS_PORT", 6379))
+    REDIS_PASSWORD: str = os.getenv("REDIS_PASSWORD", "123456")
+    REDIS_DB: int = int(os.getenv("REDIS_DB", 0))
+
     # ====== 算法模型服务配置（未来与您队友的算法集成） ======
     MODEL_SERVICE_URL: str = os.getenv("MODEL_SERVICE_URL", "http://localhost:5001")
     MODEL_API_TIMEOUT: int = int(os.getenv("MODEL_API_TIMEOUT", 30))
