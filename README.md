@@ -165,7 +165,7 @@ ip addr show
 | GET | `/{record_id}` | 获取记录详情 | ✅ |
 | GET | `/statistics/summary` | 获取统计摘要 | ✅ |
 | GET | `/analysis/chart` | 获取分析图表 | ✅ |
-| GET | `/export` | 导出记录数据 | ❌ 待实现 |
+| GET | `/export` | 导出记录数据 | ✅ |
 | GET | `/{record_id}/download` | 下载记录文件 | ✅ |
 | DELETE | `/{record_id}` | 删除记录 | ❌ 待实现 |
 | DELETE | `/batch` | 批量删除记录 | ❌ 待实现 |
