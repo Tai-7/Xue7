@@ -222,15 +222,26 @@ def set_llm_analysis_enabled(enabled: bool) -> bool:
     client = get_redis_client()
     if client is None:
         return False
-    
+
+    #在Pvthon中，字符串"false"在if条件下是True(非空字符串为真)，所以如果你传入字符串"false"，那么enabled ="false"#这是字符串，非空，所以if enabled 是 True那么 value ="true" if enabled else "false"就会变成"true"
+    #因此，如果前端传入的是字符串"false"，那么实际上保存到Redis的是"true"
+    # try:
+    #     key = "llm:analysis_enabled"
+    #     value = "true" if enabled else "false"
+    #     client.set(key, value)
+    #     return True
+    # except Exception as e:
+    #     print(f"⚠️  保存大模型分析开关到 Redis 失败: {str(e)}")
+    #     return False
+
     try:
         key = "llm:analysis_enabled"
         value = "true" if enabled else "false"
         client.set(key, value)
-        return True
+        return enabled
     except Exception as e:
         print(f"⚠️  保存大模型分析开关到 Redis 失败: {str(e)}")
-        return False
+        return None
 
 
 def get_llm_analysis_enabled() -> bool:

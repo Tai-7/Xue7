@@ -78,7 +78,7 @@ async def export_focus_records(
                 "最低专注度": float(record.min_focus_score) if record.min_focus_score else 0,
                 "持续时间(秒)": record.duration_seconds or 0,
                 "创建时间": record.created_at.strftime("%Y-%m-%d %H:%M:%S"),
-                "文件链接": record.file_url or ""
+                #"文件链接": record.file_url or ""
             }
             export_data.append(record_data)
         
