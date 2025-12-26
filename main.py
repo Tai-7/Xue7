@@ -8,7 +8,7 @@ import os
 from api.common.auth import router as auth_router
 from api.admin import approval_router as admin_approval_router, user_router as admin_user_router
 from api.teacher import approval_router as teacher_approval_router, class_router as teacher_class_router, record_router as teacher_record_router
-from api.student import record_router as student_record_router, beautify_router as student_beautify_router, websocket_video_analysis
+from api.student import record_router as student_record_router, beautify_router as student_beautify_router, export_router as student_export_router, delete_router as student_delete_router, websocket_video_analysis
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -52,8 +52,11 @@ app.include_router(teacher_class_router, prefix="/api/teacher")
 app.include_router(teacher_record_router, prefix="/api/teacher")
 
 # 学生路由
+app.include_router(student_export_router, prefix="/api/student")
 app.include_router(student_record_router, prefix="/api/student")
 app.include_router(student_beautify_router, prefix="/api/student")
+app.include_router(student_delete_router, prefix="/api/student")
+
 
 # WebSocket路由
 @app.websocket("/ws/video")
@@ -98,7 +101,9 @@ async def root():
             },
             "student": {
                 "records": "/api/student/records",
-                "beautify": "/api/student/beautify"
+                "beautify": "/api/student/beautify",
+                "export": "/api/student/records/export",  # 更新导出路径
+                "delete": "/api/student/records/{record_id}"  # 新增删除路径
             }
         }
     }

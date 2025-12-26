@@ -580,39 +580,39 @@ async def get_my_analysis_chart(
     )
 
 
-@router.get("/export", summary="导出专注度记录数据")
-async def export_records(
-    current_user: Annotated[User, Depends(get_current_student)],
-    db: AsyncSession = Depends(get_db),
-    record_type: Optional[str] = Query(None, description="记录类型筛选: image, video, realtime_video"),
-    start_date: Optional[datetime] = Query(None, description="开始日期"),
-    end_date: Optional[datetime] = Query(None, description="结束日期"),
-    export_format: str = Query("csv", description="导出格式: csv, excel, json")
-):
-    """
-    导出专注度记录数据
+# @router.get("/export", summary="导出专注度记录数据")
+# async def export_records(
+#     current_user: Annotated[User, Depends(get_current_student)],
+#     db: AsyncSession = Depends(get_db),
+#     record_type: Optional[str] = Query(None, description="记录类型筛选: image, video, realtime_video"),
+#     start_date: Optional[datetime] = Query(None, description="开始日期"),
+#     end_date: Optional[datetime] = Query(None, description="结束日期"),
+#     export_format: str = Query("csv", description="导出格式: csv, excel, json")
+# ):
+#     """
+#     导出专注度记录数据
     
-    - **权限要求**: 学生
-    - **功能说明**: 
-      - 导出当前学生的专注度记录数据
-      - 支持多种导出格式（CSV、Excel、JSON）
-      - 支持按类型、日期范围筛选
-      - 导出文件包含：记录ID、类型、分数、时长、创建时间等
-    - **流程**:
-      1. 根据筛选条件查询记录
-      2. 将数据转换为指定格式
-      3. 生成导出文件
-      4. 返回文件下载响应
-    - **返回**: 
-      - 文件下载响应（Content-Type根据格式设置）
-      - 文件名格式：focus_records_YYYYMMDD_HHMMSS.{format}
-    """
-    # TODO: 实现导出逻辑
-    # 1. 根据筛选条件查询记录
-    # 2. 根据export_format生成文件（CSV/Excel/JSON）
-    # 3. 使用FileResponse返回文件
-    # 4. 设置适当的Content-Type和文件名
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
+#     - **权限要求**: 学生
+#     - **功能说明**: 
+#       - 导出当前学生的专注度记录数据
+#       - 支持多种导出格式（CSV、Excel、JSON）
+#       - 支持按类型、日期范围筛选
+#       - 导出文件包含：记录ID、类型、分数、时长、创建时间等
+#     - **流程**:
+#       1. 根据筛选条件查询记录
+#       2. 将数据转换为指定格式
+#       3. 生成导出文件
+#       4. 返回文件下载响应
+#     - **返回**: 
+#       - 文件下载响应（Content-Type根据格式设置）
+#       - 文件名格式：focus_records_YYYYMMDD_HHMMSS.{format}
+#     """
+#     # TODO: 实现导出逻辑
+#     # 1. 根据筛选条件查询记录
+#     # 2. 根据export_format生成文件（CSV/Excel/JSON）
+#     # 3. 使用FileResponse返回文件
+#     # 4. 设置适当的Content-Type和文件名
+#     raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
 
 
 @router.get("/{record_id}", response_model=FocusRecordResponse, summary="获取专注度记录详情")
@@ -647,67 +647,67 @@ async def get_record_detail(
     return FocusRecordResponse.model_validate(record)
 
 
-@router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT, summary="删除专注度记录")
-async def delete_record(
-    record_id: int,
-    current_user: Annotated[User, Depends(get_current_student)],
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    删除指定的专注度记录
+# @router.delete("/{record_id}", status_code=status.HTTP_204_NO_CONTENT, summary="删除专注度记录")
+# async def delete_record(
+#     record_id: int,
+#     current_user: Annotated[User, Depends(get_current_student)],
+#     db: AsyncSession = Depends(get_db)
+# ):
+#     """
+#     删除指定的专注度记录
     
-    - **权限要求**: 学生
-    - **权限验证**: 只能删除自己的记录
-    - **功能说明**: 
-      - 删除指定的专注度记录
-      - 同时删除关联的文件（视频、图片等）
-      - 如果记录不存在或无权访问，返回404或403错误
-    - **流程**:
-      1. 验证记录是否存在
-      2. 验证记录是否属于当前用户
-      3. 删除关联的文件（如果存在）
-      4. 删除数据库记录
-    - **返回**: 204 No Content（成功删除）
-    """
-    # TODO: 实现删除逻辑
-    # 1. 查询记录，验证存在性和权限
-    # 2. 删除关联文件（视频、图片、折线图等）
-    # 3. 删除数据库记录
-    # 4. 返回204状态码
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
+#     - **权限要求**: 学生
+#     - **权限验证**: 只能删除自己的记录
+#     - **功能说明**: 
+#       - 删除指定的专注度记录
+#       - 同时删除关联的文件（视频、图片等）
+#       - 如果记录不存在或无权访问，返回404或403错误
+#     - **流程**:
+#       1. 验证记录是否存在
+#       2. 验证记录是否属于当前用户
+#       3. 删除关联的文件（如果存在）
+#       4. 删除数据库记录
+#     - **返回**: 204 No Content（成功删除）
+#     """
+#     # TODO: 实现删除逻辑
+#     # 1. 查询记录，验证存在性和权限
+#     # 2. 删除关联文件（视频、图片、折线图等）
+#     # 3. 删除数据库记录
+#     # 4. 返回204状态码
+#     raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
 
 
-@router.delete("/batch", response_model=BatchDeleteResponse, summary="批量删除专注度记录")
-async def batch_delete_records(
-    batch_request: BatchDeleteRequest,
-    current_user: Annotated[User, Depends(get_current_student)],
-    db: AsyncSession = Depends(get_db)
-):
-    """
-    批量删除专注度记录
+# @router.delete("/batch", response_model=BatchDeleteResponse, summary="批量删除专注度记录")
+# async def batch_delete_records(
+#     batch_request: BatchDeleteRequest,
+#     current_user: Annotated[User, Depends(get_current_student)],
+#     db: AsyncSession = Depends(get_db)
+# ):
+#     """
+#     批量删除专注度记录
     
-    - **权限要求**: 学生
-    - **权限验证**: 只能删除自己的记录
-    - **功能说明**: 
-      - 批量删除多个专注度记录
-      - 同时删除关联的文件（视频、图片等）
-      - 返回删除成功和失败的统计信息
-    - **流程**:
-      1. 验证所有记录是否属于当前用户
-      2. 逐个删除记录和关联文件
-      3. 统计成功和失败的数量
-    - **返回**: 
-      - deleted_count: 成功删除的记录数
-      - failed_count: 删除失败的记录数
-      - failed_record_ids: 删除失败的记录ID列表
-      - message: 操作结果消息
-    """
-    # TODO: 实现批量删除逻辑
-    # 1. 验证所有record_ids是否属于当前用户
-    # 2. 逐个删除记录和关联文件
-    # 3. 统计成功和失败的数量
-    # 4. 返回统计结果
-    raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
+#     - **权限要求**: 学生
+#     - **权限验证**: 只能删除自己的记录
+#     - **功能说明**: 
+#       - 批量删除多个专注度记录
+#       - 同时删除关联的文件（视频、图片等）
+#       - 返回删除成功和失败的统计信息
+#     - **流程**:
+#       1. 验证所有记录是否属于当前用户
+#       2. 逐个删除记录和关联文件
+#       3. 统计成功和失败的数量
+#     - **返回**: 
+#       - deleted_count: 成功删除的记录数
+#       - failed_count: 删除失败的记录数
+#       - failed_record_ids: 删除失败的记录ID列表
+#       - message: 操作结果消息
+#     """
+#     # TODO: 实现批量删除逻辑
+#     # 1. 验证所有record_ids是否属于当前用户
+#     # 2. 逐个删除记录和关联文件
+#     # 3. 统计成功和失败的数量
+#     # 4. 返回统计结果
+#     raise HTTPException(status_code=status.HTTP_501_NOT_IMPLEMENTED, detail="功能待实现")
 
 
 @router.get("/{record_id}/download", summary="下载记录关联文件")

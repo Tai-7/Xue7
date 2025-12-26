@@ -165,10 +165,10 @@ ip addr show
 | GET | `/{record_id}` | 获取记录详情 | ✅ |
 | GET | `/statistics/summary` | 获取统计摘要 | ✅ |
 | GET | `/analysis/chart` | 获取分析图表 | ✅ |
-| GET | `/export` | 导出记录数据 | ❌ 待实现 |
+| GET | `/export` | 导出记录数据 | ✅ |
 | GET | `/{record_id}/download` | 下载记录文件 | ✅ |
-| DELETE | `/{record_id}` | 删除记录 | ❌ 待实现 |
-| DELETE | `/batch` | 批量删除记录 | ❌ 待实现 |
+| DELETE | `/{record_id}` | 删除记录 | ✅ |
+| DELETE | `/batch` | 批量删除记录 | ✅ |
 
 ### 教师端接口 (`/api/teacher`)
 
@@ -213,30 +213,41 @@ ip addr show
    - 需要: 文件验证、算法调用、结果保存
    - 状态: 接口已定义，返回 501
 
-2. **数据导出** (`GET /api/student/records/export`)
-   - 功能: 导出专注度记录为 CSV/Excel/JSON
-   - 需要: 数据查询、格式转换、文件生成
-   - 状态: 接口已定义，返回 501
 
-3. **删除记录** (`DELETE /api/student/records/{record_id}`)
-   - 功能: 删除单条记录及关联文件
-   - 需要: 权限验证、文件删除、数据库删除
-   - 状态: 接口已定义，返回 501
-
-4. **批量删除** (`DELETE /api/student/records/batch`)
-   - 功能: 批量删除多条记录
-   - 需要: 批量验证、批量删除、统计返回
-   - 状态: 接口已定义，返回 501
 
 ### 其他优化项
 
 5. **文件存储**
    - 当前: 本地文件存储
    - 建议: 迁移到 OSS（阿里云OSS等），提供可访问的 URL
-
 6. **错误处理**
    - 完善异常处理机制
    - 添加详细错误日志
+
+### **补充**
+
+1.导出和删除已完成，接口单独放在
+
+```
+./api/stuedent/export.py  
+./api/stuedent/delete.py
+```
+
+批量删除路由接收json格式数组  ，例如：
+
+```json
+{
+  "record_ids": [11, 10, 9]
+}
+```
+
+查询参数为：    
+
+```
+DELETE /api/student/records/batch?record_ids=11,10,9
+```
+
+
 
 ## 前端集成说明
 

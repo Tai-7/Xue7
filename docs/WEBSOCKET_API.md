@@ -271,4 +271,3 @@ ws.onerror = (error) => {
 - `file_url`: 处理后的视频文件路径
 - `analysis_data`: 详细分析数据（包含折线图路径、建议等）
 
-
