@@ -347,11 +347,11 @@ def report_generate(
 # 本地测试入口
 # ======================
 
-if __name__ == "__main__":
-    CSV_FILE_PATH = "logs/eye_tracking_log_2025-12-25_12-36-50.csv"
-
-    report_generate(
-        csv_file_path=CSV_FILE_PATH,
-        user="csv-analysis-user",
-        response_mode="streaming",   # 或 "blocking"
-    )
+# if __name__ == "__main__":
+#     CSV_FILE_PATH = "logs/eye_tracking_log_2025-12-25_12-36-50.csv"
+#
+#     report_generate(
+#         csv_file_path=CSV_FILE_PATH,
+#         user="csv-analysis-user",
+#         response_mode="streaming",   # 或 "blocking"
+#     )
